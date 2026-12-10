@@ -148,3 +148,62 @@ Demeter plans: Flexible for "Every team that competes", Pro I for "Every shortli
 > Kickoff form. By 23:59 today: team name, every member's name and email, the repo URL.
 
 Discord named in the deck: discord.gg/DFQgWhMYmy.
+
+## Official Rules: further terms (same page, re-read 10 Dec 2026 15:10 UTC)
+
+All quotations above were re-checked against the page on this date and match it. These terms were not quoted above:
+
+> Entries received after the Submission Deadline will not be considered.
+> The team is solely responsible for allocating any prize among its members.
+> you will not attempt any attacks against Sponsor's or any other participant's systems, infrastructure or data;
+> your entry does not contain viruses, malware or any malicious code;
+> your entry does not infringe the intellectual property, privacy or publicity rights of any third party; and
+> Total prize pool: USD 20,000. The amount of digital currency awarded will be calculated based on its value at the time of issuance.
+> Winners who fail to respond by the claim deadline, or who cannot be verified as eligible, forfeit their prize.
+> You retain ownership of your entry. By submitting, you grant the Promotion Entities a worldwide, royalty-free, non-exclusive, irrevocable license to use, reproduce, display, distribute and adapt your entry for promotional and marketing purposes in any media, without further notice, approval or compensation.
+
+The address https://alwaystrue.io/hackathon/terms-hackathon returns "404: This page could not be found."; the rules are served only at https://alwaystrue.io/terms-hackathon.
+
+## Kickoff session (video, https://youtu.be/qOjzwYZ1Og8, 32:31, transcript read 10 Dec 2026)
+
+Quoted from the video's automatic captions, which mis-spell names; a word in square brackets is the likely intended one. Times mark the caption block a quote starts in. The recording holds no question-and-answer part.
+
+How entries are judged:
+
+> [05:27] one of the judgment criteria will be how strong the business is and you will likely not win if you if you don't have uh at least a um a reasonable uh business proposition.
+> [11:43] We have automated systems that will continuously watch your progress while during the hackathon and we'll do like we will do like some preassessments while you work
+> [12:23] don't change it. don't work in a in a branch that haven't merged before the deadline
+> [12:44] an automated uh system will uh f will do the final fork and uh and you won't be able to make any changes to our private forks
+> [13:25] we will shortlist uh around 20 teams.
+> [20:09] you have to write tests for your own validators will check the quality of the tests as well... all tests that passed or like no test at all are not very useful.
+> [24:05] an extra judge during the business phase. Diego also from TXpipe.
+> [24:45] there's no penalty for using agents or LLMs.
+> [26:52] We want you to have like a tab running that you can connect a wallet and I can use it uh and it will and it will work.
+> [27:12] security... we will look for holes in your protocols. We'll see if we can steal things from you.
+> [27:32] this is less important than the business side of things because we can fix this
+> [28:12] and finally the tools. How well did your project use the your protocol use Cardano and the contracts library?
+
+No numeric weights are given in the session.
+
+What must ship:
+
+> [17:24] just build just test need to p all the tests there need to pass the in the devet end to end.
+> [19:06] having the just front end uh recipe that will just like deploy the front end locally from from the repo
+> [20:32] in the readmi you have to list the team
+> [21:14] it al finally has to ship with an example m file [.env] ... that we can use to like put out put our custom keys and try the deployment ourselves.
+> [15:34] you have to upload your presentation your PDF presentation to the same repo
+
+Registration:
+
+> [30:39] every member needs to be registered individually both in the Luma page and in Discord.
+> [29:59] official rules are at always true.io/termshackathon... take complete precedence
+
+## Organisers' overview (pinned in the event Discord)
+
+Saved as received in [RULES-DISCORD.md](RULES-DISCORD.md). It adds these points, which the Official Rules page words differently or leaves out; the Official Rules win where they differ:
+
+- Not eligible: "sanctioned jurisdictions or wallets that transacted in one" and "judges, volunteers and admins".
+- "README lists script addresses, policy IDs, team members and a project overview."
+- The frontend "accepts a Blockfrost or Koios key from whoever runs it."
+- "Prizes can be withheld if too few entries qualify."
+- Prizes are "likely in ADA or a Cardano stablecoin"; the claim needs "signed release forms".

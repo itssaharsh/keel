@@ -21,6 +21,10 @@ Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted
 - 10 Dec: the hosted frontend, if any, goes on a free host, never on the build instance.
 - 10 Dec: the repository keeps a neutral name (`keel`); the product name lives in the README.
 - 10 Dec: the pitch PDF goes into the final commit, so the entry stands without the Business Phase.
+- 10 Dec: the product is **Ballast**: an incentive campaign whose rewards vest only while the depositor's position stays open. Rewards sit in the library's linear vesting lock with our validator as the script beneficiary.
+- 10 Dec: scope cut from day one. One validator (position, position token, still-there check); the sponsor's key creates the locks (no pool handler); each lock is tied to its position by a bundle entry with total 0; leaving is claim, then withdraw; recovery time is the campaign end plus a stated grace period.
+- 10 Dec: fee model for the pitch is 0.5% when a campaign is funded plus 10% of the reward ADA that comes back to the sponsor.
+- 10 Dec: if the still-there check is not green on the devnet by Fri 11 Dec 22:00 IST, the claim condition becomes signatures on the same lock (fallback named Signoff).
 - 10 Dec: the preprod provider is Demeter (operated by TxPipe; its free tier serves a Blockfrost-compatible API, Ogmios and Kupo on preprod at 5 requests a second, no card needed). The frontend also accepts a Blockfrost key.
 
 ## Resource inventory
@@ -39,8 +43,8 @@ Keys live in environment files outside the repository (`off-chain/.env.local` on
 
 ## Status
 
-10 Dec, 19:35 IST: repository created public at 13:59 UTC; its first commit is the untouched `cardano-init` 0.6.1 project (`e6be441`). The same untouched scaffold passed `CARDANO_INIT_REQUIRE_DEVNET=1 just test` on the build instance earlier today (10 of 10 tests). Product not chosen yet. Build instance: stopped.
+10 Dec, 20:45 IST: product chosen (Ballast). Repository public since 13:59 UTC; first commit is the untouched `cardano-init` 0.6.1 project (`e6be441`), which passed `CARDANO_INIT_REQUIRE_DEVNET=1 just test` on the build instance (10 of 10 tests). No product code yet. Build instance: running.
 
-Next: kickoff form (team member), then the first vertical path on the devnet with real transactions (checkpoint Fri 11 Dec 11:00 IST).
+Next: the position validator and the devnet test "claim refused after withdraw" (gate Fri 11 Dec 11:00 IST).
 
 Risks: the devnet's first start downloads a 200 MB node binary and can time out (see TOOLS-FEEDBACK.md); the contracts library is an unaudited preview; the scaffold's root `.env` selects `preview` and must select `preprod` before deployment.
