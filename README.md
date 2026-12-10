@@ -62,7 +62,7 @@ One Aiken validator, [`on-chain/validators/ballast.ak`](on-chain/validators/ball
 
 The reward never sits in a Ballast script. It sits in the contracts-library's linear vesting validator, which does the vesting arithmetic, pays the claim, forces the remainder back into the same lock, and lets the sponsor cancel only after the recovery time. The link from a lock to its position is a bundle entry with a total of zero: it locks nothing, and because the library makes every continuing output reproduce the datum exactly, nobody can edit it after the lock is funded.
 
-A position's deposit is whatever the position holds beside its token: ADA, or other assets such as a pool's LP tokens. The validator does not value the deposit; the sponsor who rewards it does. The replay deposits ADA.
+A position's deposit is whatever the position holds beside its token: ADA, or other assets such as a pool's LP tokens. That is how the liquidity stays where the sponsor wants it: a depositor adds liquidity to a pool and deposits the pool's LP token, and taking the token back out is leaving. The validator does not value the deposit; the sponsor who rewards it does. The replay deposits ADA; the devnet test "a position holds a pool's LP token as its deposit, and gives it back" uses a stand-in token.
 
 The full specification, with eight invariants and the threat model, is in [`spec/ballast.md`](spec/ballast.md).
 
@@ -83,7 +83,7 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 
 **Each refusal is also left on chain.** A refused transaction normally leaves no trace, because the builder runs the scripts first and never submits. The campaign therefore builds each refused action a second time without running the scripts, marks it as failing and submits it, paid for by a throwaway account. A node accepts a transaction marked as failing only if one of its scripts really fails; it then keeps the sender's collateral and spends nothing else. So each of these transactions in a block is the chain's own record that the action was refused. `just replay` prints the eight hashes and saves them in `replay.<network>.json`; the devnet test "every refused action is on chain as a failed transaction that cost its collateral" checks them.
 
-`just test` runs 35 Aiken checks and 25 off-chain tests, 15 of them against a devnet it starts and stops itself.
+`just test` runs 35 Aiken checks and 26 off-chain tests, 16 of them against a devnet it starts and stops itself.
 
 ## Rules Ballast chose
 

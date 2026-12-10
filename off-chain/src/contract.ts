@@ -297,14 +297,16 @@ export class Ballast {
     JSON.stringify((error as { cause?: unknown })?.cause ?? "").includes("StakeKeyRegistered");
 
   /**
-   * Deposit `lovelace` into a new position owned by the wallet's key. The
-   * position token's name is derived from a UTxO this transaction spends, so
-   * no two positions ever share a name. Refused while the protocol is paused.
-   * Returns the built, UNSIGNED transaction and the position's token name.
+   * Open a position owned by the wallet's key and put the deposit in it:
+   * lovelace, or assets by unit, such as a pool's LP tokens (without lovelace
+   * the position holds the minimum an output needs). The position token's
+   * name is derived from a UTxO this transaction spends, so no two positions
+   * ever share a name. Refused while the protocol is paused. Returns the
+   * built, UNSIGNED transaction and the position's token name.
    */
   open = async (
     wallet: TxWallet,
-    lovelace: bigint,
+    deposit: bigint | Record<string, bigint>,
   ): Promise<{ built: BuiltTx; name: string }> => {
     const settingsUtxo = await findSettingsUtxo(this.provider, this.settings);
     if (settingsUtxo === undefined) {
@@ -328,7 +330,10 @@ export class Ballast {
         }),
         output({
           address: this.address,
-          value: { lovelace, [this.hash + name]: 1n },
+          value: {
+            ...(typeof deposit === "bigint" ? { lovelace: deposit } : deposit),
+            [this.hash + name]: 1n,
+          },
           datum: { type: "inline", data: mConStr0([owner]) },
           label: "position",
         }),

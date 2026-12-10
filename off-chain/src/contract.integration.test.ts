@@ -1,7 +1,13 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { type BuiltTx, MeshWallet, type NetworkInput, YaciProvider } from "@meshsdk/core";
+import {
+  type BuiltTx,
+  MeshWallet,
+  mint,
+  type NetworkInput,
+  YaciProvider,
+} from "@meshsdk/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -223,6 +229,36 @@ const REWARD = 1_000n * ADA;
     expect(
       await refused(async () => (await paused.open(stayer.wallet, DEPOSIT)).built),
     ).toEqual({ purpose: "mint", script: paused.hash });
+  }, 120_000);
+
+  it("a position holds a pool's LP token as its deposit, and gives it back", async () => {
+    // A stand-in for a pool's LP token: 5,000 of a token only the stayer can mint.
+    const lp = "4c50";
+    await submit(
+      await ballast.builder.build(
+        [
+          mint.native({
+            script: { type: "sig", keyHash: paymentKeyHash(stayer.address) },
+            assets: { [lp]: 5_000n },
+          }),
+        ],
+        { payer: stayer.wallet },
+      ),
+    );
+    const held = async (address: string) =>
+      (await provider.fetchAddressUTxOs(address))
+        .flatMap((utxo) => utxo.output.amount)
+        .find((asset) => asset.unit.endsWith(lp) && asset.unit.length === 56 + lp.length);
+    const unit = (await held(stayer.address))!.unit;
+
+    const { built, name } = await ballast.open(stayer.wallet, { [unit]: 5_000n });
+    await submit(built);
+    const position = (await ballast.position(name))!;
+    expect(position.output.amount).toContainEqual({ unit, quantity: "5000" });
+    expect(await held(stayer.address)).toBeUndefined();
+
+    await submit(await ballast.withdraw(stayer.wallet, position));
+    expect(await held(stayer.address)).toMatchObject({ quantity: "5000" });
   }, 120_000);
 
   it("after the grace period the sponsor's recovery takes a reward nobody claimed", async () => {
