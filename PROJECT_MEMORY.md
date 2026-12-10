@@ -1,0 +1,45 @@
+# Project memory
+
+Working state for this repository. No secret values are stored here or anywhere in the repository.
+
+## Event
+
+Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted in [RULES.md](RULES.md).
+
+| What | UTC | IST |
+|---|---|---|
+| Hacking opens | Thu 10 Dec 2026 12:00 | Thu 10 Dec 17:30 |
+| Kickoff form closes | Thu 10 Dec 23:59 | Fri 11 Dec 05:29 |
+| Final submission | Sun 13 Dec 18:00 | Sun 13 Dec 23:30 |
+| Pitch deck | Tue 15 Dec 18:00 | Tue 15 Dec 23:30 |
+
+## Decisions
+
+- 10 Dec: stack is Aiken, MeshJS and Yaci DevKit, the combination `cardano-init --contracts-library` generates.
+- 10 Dec: builds and tests run on one AWS instance, not on the laptop. The laptop edits files and runs git.
+- 10 Dec: preprod and the local devnet only. No mainnet, no real funds.
+- 10 Dec: the hosted frontend, if any, goes on a free host, never on the build instance.
+- 10 Dec: the repository keeps a neutral name (`keel`); the product name lives in the README.
+- 10 Dec: the pitch PDF goes into the final commit, so the entry stands without the Business Phase.
+
+## Resource inventory
+
+| Provider | Resource | Balance or cost | Expires | Decision |
+|---|---|---|---|---|
+| AWS (ap-south-1) | one EC2 `t3a.xlarge`, 40 GB gp3, tagged `project=devex` | on-demand, paid from existing credits; stopped when no job runs | terminated after the pitch deadline, 15 Dec | builds and tests only |
+| AWS Budgets | budget `devex-alerts` | emails at $25 and at $50 of actual spend; notifies only | 1 Jan 2027 | keep until teardown |
+| AWS | key pair `devex`, security group `devex-ssh` (SSH from one address) | free | deleted at teardown | access to the instance |
+| GitHub | this public repository | free | none | judged repository |
+| Demeter | preprod Blockfrost-compatible endpoint (`DEMETER_API_KEY`) | free plan | not set up yet | provider the scaffold reads |
+| Blockfrost | preprod project (`BLOCKFROST_PREPROD_KEY`) | free plan | not set up yet | second provider for the frontend |
+| Cardano preprod | deploy wallet, test ADA from the faucet | test ADA only | none | deploys and demo transactions |
+
+Keys live in environment files outside the repository (`off-chain/.env.local` on the build instance, which git ignores).
+
+## Status
+
+10 Dec, 19:35 IST: repository created public at 13:59 UTC; its first commit is the untouched `cardano-init` 0.6.1 project (`e6be441`). The same untouched scaffold passed `CARDANO_INIT_REQUIRE_DEVNET=1 just test` on the build instance earlier today (10 of 10 tests). Product not chosen yet. Build instance: stopped.
+
+Next: kickoff form (team member), then the first vertical path on the devnet with real transactions (checkpoint Fri 11 Dec 11:00 IST).
+
+Risks: the devnet's first start downloads a 200 MB node binary and can time out (see TOOLS-FEEDBACK.md); the contracts library is an unaudited preview; the scaffold's root `.env` selects `preview` and must select `preprod` before deployment.
