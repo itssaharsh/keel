@@ -9,7 +9,7 @@
 //// - `Claim`: the position the lock names is still open and its owner signs
 ////   (`ballast/still_there`).
 //// - `Cancel`: the sponsor the lock names signs, and a tenth of the ada that
-////   comes back is paid to the treasury.
+////   comes back is paid to the treasury's key address, with no stake part.
 ////
 //// A lock names both parties in bundle entries under the Ballast policy with
 //// a total of 0, which the library accepts and carries through every
@@ -21,7 +21,7 @@ use aiken/collection/pairs
 use aiken/crypto.{ScriptHash, VerificationKeyHash}
 use aiken/primitive/bytearray
 use ballast/still_there
-use cardano/address.{Script, VerificationKey}
+use cardano/address.{Script}
 use cardano/assets
 use cardano/transaction.{InlineDatum, Output, Spend, Transaction}
 use contracts_library/vesting/types.{
@@ -131,7 +131,9 @@ fn paid_to(treasury: VerificationKeyHash, outputs: List<Output>) -> Int {
     outputs,
     0,
     fn(output, paid) {
-      if output.address.payment_credential == VerificationKey(treasury) {
+      // The whole address: a stake part would hand the staking rights of the
+      // fee to whoever chose it.
+      if output.address == address.from_verification_key(treasury) {
         paid + assets.lovelace_of(output.value)
       } else {
         paid

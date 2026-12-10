@@ -166,7 +166,10 @@ export type BallastInput = {
   network: NetworkInput;
   /** The Settings instance whose `pause_protocol` flag gates new deposits. */
   settings: SettingsRef;
-  /** The key address the protocol fees are paid to; its key hash is a script parameter. */
+  /**
+   * The key address the protocol fees are paid to, with no stake part; its
+   * key hash is a script parameter.
+   */
   treasury: string;
   /**
    * Computes the scripts' execution units in place of the builder's own
@@ -270,6 +273,13 @@ export class Ballast {
         "No blueprint was bundled into this build. Build the on-chain component " +
           "(its `just build` writes ../blueprint/plutus.json), then run the " +
           "off-chain `just build`.",
+      );
+    }
+    const { stakeCredentialHash, stakeScriptCredentialHash } = deserializeAddress(input.treasury);
+    if (stakeCredentialHash || stakeScriptCredentialHash) {
+      throw new Error(
+        "The treasury address must have no stake part: the validator counts the " +
+          "return fee only at the treasury key's bare address.",
       );
     }
     this.provider = input.provider;

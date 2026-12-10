@@ -1,7 +1,7 @@
 import { lockParts, requiredRemainder } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
-import type { UTxO } from "@meshsdk/core";
+import { pubKeyAddress, serializeAddressObj, type UTxO } from "@meshsdk/core";
 
 import { Ballast, hasBundledBlueprint, type SettingsRef } from "./contract.js";
 import { operatorAddress, settingsRefFor } from "./settings.js";
@@ -45,6 +45,19 @@ const terms = {
     expect(ballast.address.startsWith("addr_test1")).toBe(true);
     expect(offline(settingsRef(0)).hash).toBe(ballast.hash);
     expect(offline(settingsRef(1)).hash).not.toBe(ballast.hash);
+  });
+
+  it("refuses a treasury address with a stake part, which the validator would not count", () => {
+    const staked = serializeAddressObj(pubKeyAddress("00".repeat(28), "22".repeat(28)), 0);
+    expect(
+      () =>
+        new Ballast({
+          provider: undefined as never,
+          network: "preprod",
+          settings: settingsRef(0),
+          treasury: staked,
+        }),
+    ).toThrow(/no stake part/);
   });
 
   it("binds the treasury into the script: another treasury is another script", () => {

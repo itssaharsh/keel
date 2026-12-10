@@ -121,12 +121,13 @@ and it is gone.
   burn. It reads no Settings, no clock and no other party's state.
 - **B7 (both roles or neither).** Ballast approves no transaction that spends
   a vesting UTxO naming it in only one of the two roles. A lock that could pay
-  out through the still-there check can therefore only come back through the
-  return fee.
+  out through the still-there check can therefore be cancelled only through
+  the return fee.
 - **B9 (what comes back pays the fee).** A `Cancel` on a Ballast lock is valid
   only if the sponsor the lock names signs and the transaction pays the
   treasury at least a tenth of the ADA in every lock it cancels, added up, so
-  one payment never settles two recoveries.
+  one payment never settles two recoveries. A payment counts only at the
+  treasury key's own address, with no stake part.
 - **B8 (pause stops deposits only).** `pause_protocol` is read by `Open` and by
   nothing else.
 
@@ -143,12 +144,18 @@ and it is gone.
   up the whole reward of that lock until then. A sponsor bounds this by
   funding in periods: a lock per position per period, renewed only for
   positions that are still open.
-- **Fees.** The return fee, 10% of the ADA a sponsor takes back, is enforced
-  by the validator (B9). The funding fee, 0.5% of the reward locked, is an
+- **Fees.** The return fee, 10% of the ADA a sponsor takes back with `Cancel`,
+  is enforced by the validator (B9). The funding fee, 0.5% of the reward locked, is an
   output the `fund` builder adds; nothing on chain checks it, because no
   script runs when a lock is created.
 - **The fee is on everything that comes back,** vested or not: a reward the
   depositor earned and never claimed pays it too.
+- **The fee is the price of a recovery, not of being a sponsor.** A sponsor
+  can also be a depositor. A lock it funds for a position it owns itself pays
+  out to it by claim, like any reward, and no return fee is due because
+  nothing was recovered. The money was its own, so this gains it nothing; a
+  leaver's lock names the leaver's position, which is gone, and only `Cancel`
+  reaches it. (`claim_approved_for_a_sponsor_that_owns_the_position`)
 
 ## Threat model and known assumptions
 
@@ -192,10 +199,13 @@ block records the refusal on chain.
   "sponsor's recovery refused before the grace period ends, by the library")
 - **Recovery without the fee.** Refused whether the fee is missing, one
   lovelace short, paid to another key, paid to a script with the treasury's
-  hash, or paid once for two locks. (B9; `recovery_refused_without_the_fee`,
+  hash, paid to the treasury key under a stake key of the payer's choosing
+  (which would hand over the staking rights of the fee), or paid once for two
+  locks. (B9; `recovery_refused_without_the_fee`,
   `recovery_refused_one_lovelace_short`,
   `recovery_refused_when_the_fee_goes_elsewhere`,
   `recovery_refused_when_the_fee_goes_to_a_script_with_the_treasury_hash`,
+  `recovery_refused_when_the_fee_output_carries_a_stake_credential`,
   `two_recoveries_refused_with_the_fee_of_one`,
   `claim_and_recovery_refused_when_the_recovery_skips_the_fee`; devnet
   "sponsor's recovery refused without the return fee")
@@ -268,6 +278,15 @@ block records the refusal on chain.
   Nothing on chain stops an operator, or anyone, from depositing in order to
   leave. A sponsor decides which positions to fund and for how long: funding
   in periods (see *Rules*) bounds the cost to one period's reward.
+- **The fee is counted over the whole transaction.** Every output at the
+  treasury address counts towards the fee of the locks cancelled in it. A
+  second script that asked for a payment to the same address in the same
+  transaction (another Ballast instance with the same treasury, or a funding
+  fee added beside a recovery) would count the same output. Only the
+  operator's own income can be affected.
+- **The ADA floor of a lock is not on the schedule.** `fund` keeps at least
+  2.5 ADA in a lock, the ledger's minimum for it with room to spare. For a
+  reward smaller than that, the difference can be taken with the first claim.
 - **Only locks at `vesting_hash` are checked.** Ballast's withdrawal is valid
   in any transaction that spends no input at `vesting_hash`, for anyone. A
   lock at any other script (a fork of the library, another version of its
@@ -287,10 +306,12 @@ block records the refusal on chain.
   credential: an owner may attach their own stake key to their deposit. The
   `open` builder does not, and `position(name)` looks only at the address
   without one; a claim takes the position UTxO itself, wherever it is.
-- **Reference inputs and inputs are disjoint** under the current ledger rules.
-  If a later protocol version allowed the same UTxO in both, a claim and the
-  withdrawal could share one transaction; the claim would still be bounded by
-  what had vested by then.
+- **A claim and the withdrawal in one transaction.** Whether the ledger lets
+  one UTxO be an input and a reference input at once depends on the protocol
+  version, and this is not tested here. Where it does, an owner can claim and
+  close the position in one transaction instead of two. The claim is still
+  bounded by what has vested and still needs the owner's signature, so no more
+  is paid than by claiming first.
 - **The contracts-library is pre-release and not audited.** Ballast inherits
   the vesting validator's own assumptions (its spec, section 7): the claimed
   amount is bounded by the validity range's lower bound, value beyond the

@@ -469,6 +469,22 @@ test claim_refused_for_the_sponsor() fail {
   run_approval(Transaction { ..claim_tx(), extra_signatories: [sponsor] })
 }
 
+/// A sponsor that owns the position a lock names is a depositor of its own
+/// campaign: it claims what vested like anyone else, and nothing is owed,
+/// because the return fee is the price of a `Cancel`.
+test claim_approved_for_a_sponsor_that_owns_the_position() {
+  let lock = reward_lock(10, 0)
+  let tx = Transaction {
+    ..full_claim_tx(),
+    reference_inputs: [position_input(5, 0, sponsor)],
+    extra_signatories: [sponsor],
+  }
+  and {
+    linear.validate_claim(datum_of(lock), lock.output, tx),
+    run_approval(tx),
+  }
+}
+
 test claim_refused_when_the_position_is_spent_not_referenced() fail {
   run_approval(
     Transaction {
@@ -676,6 +692,15 @@ test recovery_refused_when_the_fee_goes_to_a_script_with_the_treasury_hash() fai
     address: address.from_script(treasury),
   }
   run_approval(Transaction { ..recovery_tx(), outputs: [lookalike] })
+}
+
+test recovery_refused_when_the_fee_output_carries_a_stake_credential() fail {
+  let staked = Output {
+    ..fee_output(100_000_000),
+    address: address.from_verification_key(treasury)
+      |> address.with_delegation_key(sponsor),
+  }
+  run_approval(Transaction { ..recovery_tx(), outputs: [staked] })
 }
 
 test recovery_refused_for_a_stranger() fail {
