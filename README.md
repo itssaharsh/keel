@@ -12,11 +12,11 @@ One campaign, paid both ways with real transactions by `just replay`: 1,000 ADA 
 | Paid to the depositor who left at half time | 1,000 ADA | 500 ADA |
 | **Left for the sponsor to take back** | **0 ADA** | **500 ADA** |
 | Reward per ADA-day kept, the one who stayed | 7,200 | 7,200 |
-| Reward per ADA-day kept, the one who left | 13,500 | 6,750 |
+| Reward per ADA-day kept, the one who left | 13,091 | 6,545 |
 
 *Reward per ADA-day kept* is the reward a depositor received, divided by the deposit times the days it stayed. On the plain lock the depositor who left was paid nearly twice as much per day of liquidity as the one who stayed. On Ballast the two were paid at about the same rate.
 
-Measured on the local devnet on 10 December 2026, in a campaign of 120 seconds; the leaver's withdrawal landed 64 seconds in. A two-minute campaign makes the per-day figures large: read the columns against each other. `just replay` prints this table for your own run, with every transaction hash.
+Measured on the local devnet on 10 December 2026, in a campaign of 120 seconds; the leaver's withdrawal landed 66 seconds in. A two-minute campaign makes the per-day figures large: read the columns against each other. `just replay` prints this table for your own run, with every transaction hash.
 
 ## Status of this commit
 
@@ -88,9 +88,9 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 
 **Each refusal is also left on chain.** A refused transaction normally leaves no trace, because the builder runs the scripts first and never submits. The campaign therefore builds each refused action a second time without running the scripts, marks it as failing and submits it, paid for by a throwaway account. A node accepts a transaction marked as failing only if one of its scripts really fails; it then keeps the sender's collateral and spends nothing else. So each of these transactions in a block is the chain's own record that the action was refused. `just replay` prints the ten hashes and saves them in `replay.<network>.json`; the devnet test "every refused action is on chain as a failed transaction that cost its collateral" checks them.
 
-`just test` runs 65 Aiken checks and 31 off-chain tests, 19 of them against a devnet it starts and stops itself.
+`just test` runs 67 Aiken checks and 32 off-chain tests, 19 of them against a devnet it starts and stops itself.
 
-**The tests are themselves tested.** `just -f on-chain/Justfile mutants` removes or weakens one rule of the validator at a time, 28 times, and runs the Aiken checks against each copy. A copy that still passes every check would mean a rule nobody tests. All 28 are caught.
+**The tests are themselves tested.** `just -f on-chain/Justfile mutants` removes or weakens one rule of the validator at a time, 30 times, and runs the Aiken checks against each copy. A copy that still passes every check would mean a rule nobody tests. All 30 are caught.
 
 ## Rules Ballast chose
 
@@ -98,7 +98,7 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 - **Unclaimed rewards at recovery.** A depositor has until the recovery time (campaign end plus the grace period) to claim. From then on the sponsor's recovery takes whatever the lock still holds, vested or not. This is the library's rule and Ballast keeps it; until the sponsor actually recovers, a late claim still works. Tested on the devnet: "after the grace period the sponsor's recovery takes a reward nobody claimed".
 - **Nothing can hold a depositor's money.** The pause flag stops new deposits only. Withdrawing needs the owner's signature and nothing else; claiming reads no flag (`withdraw_cannot_be_paused`, `claim_cannot_be_paused`).
 - **A leaver's remainder waits for the recovery time.** The library has no early cancel, so a depositor who leaves in the first minute ties up the rest of that lock until then. A sponsor bounds this by funding in periods: one lock per position per period, renewed only for positions still open.
-- **Fees.** 10% of the reward ADA a sponsor takes back, and 0.5% of the reward locked through Ballast, paid when the campaign is funded. In the campaign above that is 50 of the 500 ADA recovered and 10 ADA at funding, so of the 500 ADA a plain lock would have paid to someone who had left, the sponsor gets 450 back. **The validator enforces the return fee:** Ballast is the lock's locker, and it approves a recovery only if the transaction pays the treasury key, a parameter of the script, a tenth of the ADA in every lock it takes back. A lock built to avoid this (the sponsor's own key as locker) never pays out. The funding fee is an output the `fund` builder adds; nothing on chain checks it, because no script runs when a lock is created.
+- **Fees.** 10% of the reward ADA a sponsor takes back, and 0.5% of the reward locked through Ballast, paid when the campaign is funded. In the campaign above that is 50 of the 500 ADA recovered and 10 ADA at funding, so of the 500 ADA a plain lock would have paid to someone who had left, the sponsor gets 450 back. **The validator enforces the return fee:** Ballast is the lock's locker, and it approves a recovery only if the transaction pays the treasury key, a parameter of the script, a tenth of the ADA in every lock it takes back, at that key's own address with no stake part. A lock built to avoid this (the sponsor's own key as locker) never pays out. The fee is the price of a recovery: a sponsor that funds a lock for a position of its own is paid by claim like any depositor, which moves its own money and gains it nothing. The funding fee is an output the `fund` builder adds; nothing on chain checks it, because no script runs when a lock is created.
 
 ## Run it
 
@@ -120,7 +120,7 @@ just replay                                       # 120 s campaign, 60 s grace; 
 just replay 60 20                                 # shorter: seconds of campaign, seconds of grace
 ```
 
-The replay uses four accounts of that one wallet: the protocol operator (who owns the pause flag and whose key is the treasury), the sponsor and the two depositors. Ten more accounts each pay the collateral of one recorded refusal. The operator can also run `just -f off-chain/Justfile pause` and `unpause`.
+The replay uses four accounts of that one wallet: the protocol operator (who owns the pause flag and whose key is the treasury), the sponsor and the two depositors. Ten wallets made for the run, each given 20 test ADA by the operator, pay the collateral of the recorded refusals; that ADA is not recovered. The operator can also run `just -f off-chain/Justfile pause` and `unpause`.
 
 ## How it uses cardano-init and the contracts-library
 
@@ -136,6 +136,8 @@ What got in the way while building with both tools, with steps to reproduce each
 - **Real:** the validator, the reward locks, and every transaction in the tests and the replay. Refused actions are real transactions that a script rejects.
 - **Simulated:** the sponsor and the depositors are accounts of one test wallet, with test ADA. No live programme or pool has used it.
 - **Not built:** on-chain enforcement of the funding fee; a pool-side contract that creates the reward lock when a deposit is made (the sponsor's key creates the locks, so a depositor reads the lock before relying on it); an audit. The contracts-library is itself a pre-release and not audited.
+- **Reviewed, not audited:** the validator was reviewed twice during the build by an AI reviewer started with no knowledge of how it was written, given the specification, the change and the library's source. Neither review found a way to take or freeze funds. What they did find is fixed (a schedule that could hide a cliff, a fee output that could carry someone else's stake key, tests that changed more than one thing) or stated under *Assumptions* in the specification.
+- **Dependencies:** `off-chain/package-lock.json` pins what was tested. `npm audit --omit=dev` there reports two high-severity advisories, both in `@fastify/busboy` (multipart form parsing), which arrives through `undici`, `@connectrpc/connect-node`, `@utxorpc/sdk` and `@meshsdk/provider`; npm lists no fixed version. This project sends no multipart forms and does not use the UTxO RPC provider.
 - **Networks:** local devnet and preprod only. Nothing here has touched mainnet.
 
 ## What is new here, and what is not

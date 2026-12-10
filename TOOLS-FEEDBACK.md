@@ -170,6 +170,14 @@ curl -s http://localhost:8080/api/v1/txs/<hash>
 
 **What we did.** On the devnet the test checks that the fee equals the total collateral and that the inputs the transaction names are still unspent. Blockfrost's `valid_contract` is the field we read on a public network.
 
+**A second effect.** For such a transaction `/txs/{hash}/utxos` lists the outputs the transaction declared, which never came to exist, each with `"address": null, "amount": null`, and does not list the collateral change, which does exist (the address endpoint shows it, at the index after the declared outputs). A wallet that holds that change cannot build its next transaction: the builder reads the wallet's UTxOs again by transaction hash, `YaciProvider.fetchUTxOs` throws on the null amount, and the build ends with
+
+```
+fetching the outputs of 334f5a58…cd43 failed: {}
+```
+
+The `{}` is `parseHttpError` in `@meshsdk/provider` putting a plain `Error` through `JSON.stringify`, which drops its message. We met this on the second `just replay` on one devnet, and now pay each recorded refusal from a wallet made for that run.
+
 ## 13. A wallet accepted as `payer` is not accepted as a signer
 
 **What happened.** `builder.build(parts, { payer })` takes a `TxWallet`. `built.sign({ signers })` takes a `Signer`, whose `signTx` is required, while `TxWallet`'s Mesh form has it optional. A function that receives a `TxWallet` and wants a second wallet to co-sign does not compile:
@@ -220,3 +228,11 @@ TxBuildError: output: the output holds 1500000 lovelace, less than the 1948120 i
 **What we did.** Pass `minUtxoLovelace: 2_500_000n` to both (`LOCK_MIN_LOVELACE` in `off-chain/src/contract.ts`), with a devnet test of a claim 20 seconds before the end.
 
 **Suggestion.** Compute the floor from the datum and the protocol parameters instead of a constant, or say in the documentation of `minUtxoLovelace` that the default suits a key-to-key lock with one asset.
+
+## 19. The scaffold has no lockfile, and its dependency tree has two high-severity advisories
+
+**What happened.** `off-chain/` is installed with `npm install` and the scaffold commits no `package-lock.json`, so two clones made a week apart can get different transitive versions, and `npm audit` refuses to run (`ENOLOCK`). With a lockfile made from the scaffold's own `package.json` (`npm i --package-lock-only`), `npm audit --omit=dev` reports 7 advisories, 2 of them high: `@fastify/busboy <=3.2.1`, reached through `undici` ← `@connectrpc/connect-node` ← `@utxorpc/sdk` ← `@meshsdk/provider` ← `@meshsdk/core` ← `@contracts-library/meshjs`, with "No fix available".
+
+**What we did.** Committed `off-chain/package-lock.json`, and said in the README which advisories remain and why this project does not reach them.
+
+**Suggestion.** Have `cardano-init` commit the lockfile it tested with, and make the UTxO RPC provider an optional dependency of `@meshsdk/provider`.
