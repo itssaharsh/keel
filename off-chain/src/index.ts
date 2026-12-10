@@ -9,3 +9,5 @@
 // bundle.
 export * from "./contract.js";
 export * from "./settings.js";
+// The shape of a recorded campaign (replay.<network>.json), for a page that reads one.
+export type { CampaignReport } from "./campaign.js";

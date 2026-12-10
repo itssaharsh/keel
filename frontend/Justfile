@@ -1,0 +1,35 @@
+# Frontend component (Vite + React) — the Ballast page: the recorded campaign
+# replayed on two hull plates, and the same steps with your own wallet
+# Part of keel
+#
+# The page builds its transactions with the off-chain component, imported as a
+# library (keel-off-chain, file:../off-chain). .npmrc sets install-links=true,
+# so npm copies that package's build into node_modules instead of linking the
+# folder: a link would resolve @meshsdk/core from ../off-chain/node_modules and
+# bundle a second copy. `_install` therefore builds the off-chain library when
+# its dist/ is missing. npm does not copy an installed package again, so when
+# that build is newer than the copy, `_install` removes the copy first.
+#
+# How the page reaches the chain is decided in vite.config.ts from ../.env
+# (INDEXER_URL: a local devnet) and .env (a preprod provider key, see
+# .env.example). With neither, the page still opens on the recorded run.
+
+_install:
+    @if [ ! -f ../off-chain/dist/index.js ]; then just -f ../off-chain/Justfile build; fi
+    @if [ ../off-chain/dist/index.js -nt node_modules/keel-off-chain/dist/index.js ]; then rm -rf node_modules/keel-off-chain; fi
+    @if [ ! -d node_modules/keel-off-chain ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# Type-check, then build the static page into dist/.
+build: _install
+    @npm run --silent build
+
+# Type-check, then the unit tests.
+test: _install
+    @npm run --silent test
+
+# Serve the page with the /chain proxy (Ctrl-C to stop).
+dev: _install
+    npm run dev
+
+clean:
+    @rm -rf node_modules dist

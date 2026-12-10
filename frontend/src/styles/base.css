@@ -1,0 +1,242 @@
+/* Tokens: a ship's side. Blue topsides over an oxide-red hull, white paint for
+   the marks, a pale sea-fog canvas. Two type families; no raster images. */
+:root {
+  --canvas: oklch(96% 0.02 200);
+  --canvas-deep: oklch(91% 0.03 205);
+  --topsides: #1f3fa8;
+  --oxide: #8f2f22;
+  --paint: #f7f5ef;
+  --ink: #0e1a33;
+  --muted: #3b4863;
+  --line: rgba(14, 26, 51, 0.14);
+  --steel: linear-gradient(180deg, #eeebe3, #b9b5aa);
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --r1: 0.6rem;
+  --r2: 1.4rem;
+  --r3: 2.2rem;
+  /* Mechanical motion: steady travel, and a stamp that speeds up into a hard stop. */
+  --stamp: cubic-bezier(0.6, 0, 1, 0.5);
+  /* Small text follows the screen (see html) but stops shrinking here. */
+  --t-xs: max(1.2rem, 11px);
+  --t-s: max(1.3rem, 12px);
+  --t-m: max(1.5rem, 13px);
+}
+
+/* Both families ship with the page, in public/fonts with their licences: the
+   latin range, one file each for every weight used. */
+@font-face {
+  font-family: "Big Shoulders Display";
+  font-weight: 800 900;
+  font-display: swap;
+  src: url("/fonts/big-shoulders-display.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans.woff2") format("woff2");
+}
+
+/* 1rem is 10px of the 1440x900 drawing. On a desktop the page scales with the
+   window, in width and in height, so the first screen fits without a scroll;
+   below 1100px it is one column at a fixed size. */
+html {
+  font-size: 62.5%;
+  scroll-behavior: smooth;
+}
+@media (min-width: 1100px) {
+  html {
+    font-size: min(100vw / 144, max(100vh / 90, 8px), 12px);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 var(--t-m) / 1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+ol,
+ul {
+  margin: 0;
+}
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--topsides);
+  outline-offset: 2px;
+}
+/* On painted steel the ring is paint-white. */
+:is(.plate, .tank, .hull) :focus-visible {
+  outline-color: var(--paint);
+}
+
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+code {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.1em 0.35em;
+  border-radius: 0.3em;
+  background: rgba(14, 26, 51, 0.08);
+}
+.wrap {
+  max-width: 144rem;
+  margin: 0 auto;
+  padding: 0 6.4rem;
+}
+.eyebrow {
+  font: 600 var(--t-xs) / 1.3 var(--body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.raised {
+  font-family: var(--display);
+  font-weight: 900;
+  color: var(--paint);
+  text-shadow:
+    -1px -1px 0 rgba(255, 255, 255, 0.55),
+    1px 1px 0 rgba(0, 0, 0, 0.28),
+    2px 3px 0 rgba(0, 0, 0, 0.18),
+    3px 6px 10px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  height: 5.2rem;
+  padding: 0 2rem;
+  border-radius: var(--r1);
+  font-weight: 600;
+  font-size: max(1.6rem, 14px);
+  text-decoration: none;
+}
+.btn svg {
+  flex: none;
+  width: 1.8rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.btn.primary {
+  background: var(--oxide) linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.08));
+  color: var(--paint);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 2px rgba(60, 20, 14, 0.4),
+    0.8rem 1.6rem 2.8rem -1.2rem rgba(143, 47, 34, 0.6);
+}
+.btn.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.btn.secondary {
+  background: var(--paint);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(14, 26, 51, 0.22),
+    0.4rem 1rem 2rem -1.2rem rgba(24, 42, 120, 0.35);
+}
+.btn.secondary:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0 0 1.5px var(--topsides),
+    0.4rem 1rem 2rem -1.2rem rgba(24, 42, 120, 0.35);
+}
+/* Not yet: flat, unpainted, and still read at a glance. */
+.btn:disabled {
+  background: color-mix(in oklab, var(--ink) 9%, var(--canvas));
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px rgba(14, 26, 51, 0.16);
+}
+.link {
+  color: var(--topsides);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+  text-align: left;
+}
+
+/* ---------- a transaction: a link on preprod, a hash to copy on a devnet ---------- */
+.tx {
+  color: inherit;
+  white-space: nowrap;
+}
+a.tx {
+  text-underline-offset: 0.3rem;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+}
+a.tx:hover {
+  text-decoration-color: currentColor;
+}
+.copy {
+  display: inline-grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: -0.5rem 0 -0.5rem 0.1rem;
+  vertical-align: middle;
+  border-radius: 0.4rem;
+  opacity: 0.75;
+}
+.copy:hover,
+.copy[data-copied] {
+  opacity: 1;
+}
+.copy svg {
+  width: max(1.4rem, 12px);
+  height: max(1.4rem, 12px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+@media (max-width: 1099px) {
+  .wrap {
+    max-width: 60rem;
+    padding: 0 2rem;
+  }
+  .btn {
+    height: 5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

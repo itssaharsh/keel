@@ -33,6 +33,21 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Frontend (Vite + React) ---
+build-frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · building · Vite{{NORMAL}}'
+    @just -f frontend/Justfile build
+
+test-frontend:
+    @echo '{{BOLD + CYAN}}▶ frontend · testing · Vitest{{NORMAL}}'
+    @just -f frontend/Justfile test
+
+# Serve the Ballast page (Ctrl-C to stop). Against preprod with a provider key
+# in frontend/.env (see frontend/.env.example), against a local devnet when one
+# is up, and on the recorded campaign with neither.
+frontend: build-on-chain build-off-chain
+    @just -f frontend/Justfile dev
+
 # Play one reward campaign with real transactions (sponsor, a depositor who
 # stays, one who leaves at half time) and print what each was paid, what
 # returned to the sponsor and the recovery transaction. Devnet if one is up,
@@ -41,18 +56,19 @@ replay seconds="120" grace="60": build
     @just -f off-chain/Justfile replay {{seconds}} {{grace}}
 
 # --- Aggregate tasks ---
-build: build-on-chain build-off-chain
+build: build-on-chain build-off-chain build-frontend
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-integration
+test: build-on-chain test-on-chain test-off-chain test-frontend test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
+    just -f frontend/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

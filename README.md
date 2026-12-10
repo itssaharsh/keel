@@ -16,11 +16,11 @@ One campaign, paid both ways with real transactions by `just replay`: 1,000 ADA 
 
 *Reward per ADA-day kept* is the reward a depositor received, divided by the deposit times the days it stayed. On the plain lock the depositor who left was paid nearly twice as much per day of liquidity as the one who stayed. On Ballast the two were paid at about the same rate.
 
-Measured on the local devnet on 10 December 2026, in a campaign of 120 seconds; the leaver's withdrawal landed 66 seconds in. A two-minute campaign makes the per-day figures large: read the columns against each other. `just replay` prints this table for your own run, with every transaction hash.
+Measured on the local devnet on 10 December 2026, in a campaign of 120 seconds; the leaver's claim took the half that had vested at 60 seconds, and their withdrawal landed 66 seconds in. A two-minute campaign makes the per-day figures large: read the columns against each other. `just replay` prints this table for your own run, with every transaction hash.
 
 ## Status of this commit
 
-Built and tested on the local devnet: the validator, the transaction builders, the campaign replay, and the tests below. Not built yet: the preprod deployment and the frontend (`just frontend`). The pitch, [`pitch/ballast.pdf`](pitch/ballast.pdf), is built on the devnet run above until the preprod run replaces it. This section goes when they land.
+Built and tested on the local devnet: the validator, the transaction builders, the campaign replay, the page with its seven wallet steps, and the tests below. Not done yet: the preprod deployment. Until it is committed, `just frontend` with a preprod key says the contracts are not deployed there and keeps the wallet steps off, and the first screen has a recorded campaign only beside a devnet where `just replay` has run. The pitch, [`pitch/ballast.pdf`](pitch/ballast.pdf), is built on the devnet run above until the preprod run replaces it. This section goes when the deployment lands.
 
 ## Why this, why now
 
@@ -122,6 +122,17 @@ just replay 60 20                                 # shorter: seconds of campaign
 
 The replay uses four accounts of that one wallet: the protocol operator (who owns the pause flag and whose key is the treasury), the sponsor and the two depositors. Ten wallets made for the run, each given 20 test ADA by the operator, pay the collateral of the recorded refusals; that ADA is not recovered. The operator can also run `just -f off-chain/Justfile pause` and `unpause`.
 
+The page, against preprod:
+
+```bash
+cp frontend/.env.example frontend/.env    # set BLOCKFROST_PROJECT_ID, or DEMETER_API_KEY
+just frontend                             # builds what it needs, then serves http://localhost:5173
+```
+
+Its first screen replays the recorded campaign: the two locks side by side, the leave, and what came back to the sponsor. *Run it with your wallet* plays the same campaign in small with a browser wallet set to preprod and holding 60 test ADA: a 10 ADA deposit, two rewards of 20 ADA, a claim, the leave, the claim Ballast refuses, and the take-back, in about six minutes. The provider key stays on the local server that serves the page ([`frontend/vite.config.ts`](frontend/vite.config.ts) adds it to each forwarded request) and never reaches the browser. Without a key the page still opens on the recorded campaign and the refused actions, and the wallet steps stay off.
+
+With a local devnet up instead (terminal 1 above, and `just replay` run once), `just frontend` serves that devnet, and the wallet steps use a throwaway key kept in the browser tab, since a devnet has no wallet extension to connect.
+
 ## How it uses cardano-init and the contracts-library
 
 - **cardano-init 0.6.1** generated the project (`--on-chain aiken --off-chain meshjs --devnet yaci --contracts-library`); that output is the first commit. Its layout is kept: the blueprint in `blueprint/plutus.json` is the only link between on-chain and off-chain code, `.env` is the only connection setting, and `just build`, `just test` and `just clean` work at the top level and in each component. Its worked example (a gift card) is replaced by Ballast.
@@ -152,6 +163,7 @@ Not ours: the project skeleton, the devnet scripts and the Settings wrapper ([`o
 on-chain/     Aiken: the Ballast validator and its unit tests
 off-chain/    TypeScript (MeshJS): transaction builders, campaign replay, devnet tests
 devnet/       Yaci DevKit: the local chain the tests run on
+frontend/     Vite and React: the page (recorded campaign, the wallet steps, the refused actions)
 blueprint/    plutus.json, written by the on-chain build
 spec/         the protocol specification and threat model
 pitch/        ballast.pdf: who pays, how Ballast earns and when it covers its costs, why now

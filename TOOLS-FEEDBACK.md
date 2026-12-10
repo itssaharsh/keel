@@ -236,3 +236,11 @@ TxBuildError: output: the output holds 1500000 lovelace, less than the 1948120 i
 **What we did.** Committed `off-chain/package-lock.json`, and said in the README which advisories remain and why this project does not reach them.
 
 **Suggestion.** Have `cardano-init` commit the lockfile it tested with, and make the UTxO RPC provider an optional dependency of `@meshsdk/provider`.
+
+## 20. No frontend role, and no seam for a page to reuse the off-chain builders
+
+**What happened.** The event asks for "a frontend that runs against preprod with a single command documented in the README (e.g. "just frontend")". `cardano-init` 0.6.1 has no frontend role or template, and the interface contract it generates has two seams, `blueprint/plutus.json` and `.env`. A page that builds the same transactions as `off-chain/` needs a third thing: the builders themselves. The generated `AGENTS.md` says "Components talk to the contract, not to each other" and "Don't … make one component import another's source".
+
+**What we did.** Added `frontend/` as a fourth component with the same `build`, `test`, `clean` and `dev` targets, and a root `just frontend`. It depends on the off-chain component as a package (`"keel-off-chain": "file:../off-chain"`), so it imports that component's build output, never its source. With `install-links=true` npm copies the package instead of linking it, which keeps one copy of `@meshsdk/core` in the bundle; the price is that `npm install` prints "up to date" and keeps the old copy after the off-chain build changes, so `frontend/Justfile` removes the stale copy first.
+
+**Suggestion.** A frontend role (`--frontend vite-react`) that generates this wiring, a root `frontend` target, a `.env.example` with the provider key kept on the dev server, and a sentence in the generated `AGENTS.md` saying a frontend may consume the off-chain component's build as a package.

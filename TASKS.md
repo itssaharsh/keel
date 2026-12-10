@@ -33,7 +33,8 @@ Times are IST (UTC+5:30).
 - [ ] preprod: Settings instance, stake registration, `just replay`; script address, policy id and transaction links in the README
 - [x] each refused action also recorded on chain as a failed transaction (devnet; the replay and its test)
 - [ ] refused actions recorded on preprod, with their links in the README
-- [ ] frontend: `just frontend` against preprod, wallet connect, plain lock and Ballast side by side, `.env.example`
+- [x] frontend: `just frontend`, plain lock and Ballast side by side, seven wallet steps, `.env.example` (run end to end on the devnet with a throwaway key)
+- [ ] frontend run against preprod with a browser wallet extension
 - [x] dependency audit (`npm audit --omit=dev`: two high findings, both inside MeshJS's own dependency chain, no fix available; stated in the README) and a lockfile for `off-chain/`
 - [x] pitch PDF in `pitch/` (first version, on the devnet run)
 - [ ] pitch PDF rebuilt on the preprod run

@@ -155,7 +155,7 @@ const feeOf = (lovelace: bigint, bps: bigint): bigint => {
  * the ledger's minimum for a lock that names a position and a sponsor, so a
  * claim near the end of a schedule would leave an output too small to exist.
  */
-const LOCK_MIN_LOVELACE = 2_500_000n;
+export const LOCK_MIN_LOVELACE = 2_500_000n;
 const lovelaceIn = (utxo: UTxO): bigint =>
   BigInt(utxo.output.amount.find((asset) => asset.unit === "lovelace")?.quantity ?? 0);
 

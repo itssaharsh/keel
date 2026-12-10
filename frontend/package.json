@@ -1,0 +1,32 @@
+{
+  "name": "keel-frontend",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Ballast page: the recorded campaign replayed, and the same steps with your own wallet",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "tsc --noEmit && vitest run"
+  },
+  "dependencies": {
+    "@contracts-library/meshjs": "0.2.0",
+    "@meshsdk/core": "2.0.1",
+    "keel-off-chain": "file:../off-chain",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.0.0",
+    "vite": "^6.4.0",
+    "vite-plugin-node-polyfills": "^0.28.0",
+    "vitest": "^3.2.0"
+  }
+}
