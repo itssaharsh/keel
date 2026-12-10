@@ -192,3 +192,31 @@ error TS2322: Type 'TxWallet | TxWallet[]' is not assignable to type 'Signer | r
 **What happened.** Once in about ten campaign runs, a call to `YaciProvider.addressTopup` did not return: five of six top-ups were logged by the devnet, the sixth request stayed open for over six minutes until we stopped the process. The devnet itself kept producing blocks.
 
 **What we did.** Reran. We now fund the eight payer accounts in one transaction from a funded wallet, not from the faucet, which also avoids item 6.
+
+## 16. `cancelParts` builds a cancel at exactly `recoveryTime`, which the vesting validator refuses
+
+**What happened.** The off-chain guard in `@contracts-library/meshjs` (`vesting.ts`) is `if (validFrom < datum.recoveryTime) throw new Error("Cannot cancel before recoveryTime")`, so `validFrom === datum.recoveryTime` is accepted. On chain, `validate_cancel` asks for `is_entirely_after(validity_range, datum.recovery_time)`, and with an inclusive lower bound that is `recovery_time < low`: strictly after. `cancelParts({ vestingUtxo, datum, validFrom: datum.recoveryTime })` therefore builds a transaction that the library's own validator refuses. We met it in a devnet test that expected our script to refuse and found the vesting script refusing first.
+
+**What we did.** Our builders pass the current chain time, which is past the recovery time by then (`Ballast.recover` in `off-chain/src/contract.ts`).
+
+**Suggestion.** Make the guard `validFrom <= datum.recoveryTime`, or add one slot inside `cancelParts`.
+
+The same guard also means a cancel before the recovery time cannot be built at all, so a test of the on-chain rule has to replace the validity part by hand (`cancelOf` in `off-chain/src/campaign.ts`); see item 14.
+
+## 17. A cancel by a script locker has no end-to-end test in the library
+
+**What happened.** `cancelParts` takes an `authorizer` for a locker that is a script, and the validator's `Cancel` asks that script for a withdrawal, the same way a claim asks a script beneficiary. The library's `offchain/meshjs/e2e/test/vesting.e2e.test.ts` (main branch, read 10 Dec 2026) covers a script beneficiary, approving and refusing, but every lock in it has `locker: { kind: "key" }`. Ballast is the locker of every reward lock, so that path ran here first. It worked on the devnet without a change to the library.
+
+**Suggestion.** Two cases beside the existing ones: a cancel approved by a script locker, and one the script refuses.
+
+## 18. The default 1.5 ADA floor of a vesting lock is under the ledger minimum for a lock with a larger datum
+
+**What happened.** `lockParts` and `claimParts` floor the ADA of a lock at `minUtxoLovelace`, 1,500,000 by default. A Ballast reward lock carries two script credentials and three bundle entries in its datum, and the ledger wants 1,948,120 lovelace for it. A claim near the end of the schedule, when less than that is still unvested, could not be built:
+
+```
+TxBuildError: output: the output holds 1500000 lovelace, less than the 1948120 it needs
+```
+
+**What we did.** Pass `minUtxoLovelace: 2_500_000n` to both (`LOCK_MIN_LOVELACE` in `off-chain/src/contract.ts`), with a devnet test of a claim 20 seconds before the end.
+
+**Suggestion.** Compute the floor from the datum and the protocol parameters instead of a constant, or say in the documentation of `minUtxoLovelace` that the default suits a key-to-key lock with one asset.
