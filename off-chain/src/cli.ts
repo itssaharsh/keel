@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 
-import { output, TxBuilder } from "@meshsdk/core";
+import { MeshWallet, output, TxBuilder } from "@meshsdk/core";
 
 import {
   type Actor,
@@ -300,21 +300,27 @@ async function replay(durationSeconds: number, graceSeconds: number): Promise<vo
   console.log(`Position address:    ${ballast.address}`);
 
   // Each refused action is also put on chain as a failed transaction, paid for
-  // by an account of its own (4 to 13), which the operator keeps funded.
+  // by a wallet made for this run and funded by the operator. A wallet is not
+  // used twice: what a failed transaction leaves it is its collateral change,
+  // which a devnet indexer lists under the transaction with no address or
+  // amount, so the next build from that wallet cannot read it.
   const payers = await Promise.all(
-    Array.from({ length: REFUSED_ACTIONS }, (_, index) => actor(4 + index)),
+    Array.from({ length: REFUSED_ACTIONS }, async (): Promise<Actor> => {
+      const wallet = new MeshWallet({
+        networkId: env.networkId,
+        fetcher: provider,
+        submitter: provider,
+        key: { type: "mnemonic", words: MeshWallet.brew() as string[] },
+      });
+      await wallet.init();
+      return { wallet, address: await wallet.getChangeAddress() };
+    }),
   );
-  const short: Actor[] = [];
-  for (const payer of payers) {
-    if ((await balance(payer.address)) < 15n * ADA) short.push(payer);
-  }
-  if (short.length > 0) {
-    const built = await fundPayers(ballast, operator, short);
-    await built.sign();
-    await built.submit();
-    await waitForTx(provider, built.txHash, short[0]!.address);
-    console.log(`funded ${short.length} payers of the recorded refusals: ${built.txHash}`);
-  }
+  const funding = await fundPayers(ballast, operator, payers);
+  await funding.sign();
+  await funding.submit();
+  await waitForTx(provider, funding.txHash, payers[0]!.address);
+  console.log(`funded the payers of the recorded refusals: ${funding.txHash}`);
 
   const report = await playCampaign({
     provider,

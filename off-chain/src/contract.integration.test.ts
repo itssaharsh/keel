@@ -19,7 +19,7 @@ import {
   unevaluated,
 } from "./campaign.js";
 import { Ballast, chainTime, hasBundledBlueprint, paymentKeyHash, refused } from "./contract.js";
-import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
+import { resolveNetwork, topupOnDevnet, waitForTx, waitUntil } from "./node.js";
 import { launchSettings, operatorAddress, ProtocolSettings } from "./settings.js";
 
 // Ballast against a real local devnet (Yaci DevKit), with real transactions:
@@ -87,7 +87,7 @@ const REWARD = 1_000n * ADA;
   async function fundedWallet(): Promise<Actor & { words: string[] }> {
     const { wallet, address, words } = await newWallet();
     // Yaci's topup amount is in ADA, not lovelace.
-    for (const ada of ["10", "10000", "10000"]) await provider.addressTopup(address, ada);
+    for (const ada of ["10", "10000", "10000"]) await topupOnDevnet(provider, address, ada);
     for (let tries = 0; (await provider.fetchAddressUTxOs(address)).length < 3; tries++) {
       if (tries > 60) throw new Error("the devnet faucet did not fund the wallet in time");
       await new Promise((resolve) => setTimeout(resolve, 1000));

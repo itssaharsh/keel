@@ -271,9 +271,19 @@ export async function topupOnDevnet(
   address: string,
   ada: string,
 ): Promise<boolean> {
-  if (provider instanceof YaciProvider) {
-    await provider.addressTopup(address, ada);
-    return true;
+  if (!(provider instanceof YaciProvider)) return false;
+  // The devnet faucet now and then refuses a top-up or never answers it
+  // (TOOLS-FEEDBACK.md, items 6 and 15): give each try 20 s, then try again.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await Promise.race([
+        provider.addressTopup(address, ada),
+        wait(20_000).then(() => Promise.reject(new Error("the devnet faucet did not answer"))),
+      ]);
+      return true;
+    } catch (error) {
+      if (attempt === 5) throw error;
+      await wait(3000);
+    }
   }
-  return false;
 }
