@@ -21,6 +21,7 @@ Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted
 - 10 Dec: the hosted frontend, if any, goes on a free host, never on the build instance.
 - 10 Dec: the repository keeps a neutral name (`keel`); the product name lives in the README.
 - 10 Dec: the pitch PDF goes into the final commit, so the entry stands without the Business Phase.
+- 10 Dec: the preprod provider is Demeter (operated by TxPipe; its free tier serves a Blockfrost-compatible API, Ogmios and Kupo on preprod at 5 requests a second, no card needed). The frontend also accepts a Blockfrost key.
 
 ## Resource inventory
 
@@ -30,7 +31,7 @@ Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted
 | AWS Budgets | budget `devex-alerts` | emails at $25 and at $50 of actual spend; notifies only | 1 Jan 2027 | keep until teardown |
 | AWS | key pair `devex`, security group `devex-ssh` (SSH from one address) | free | deleted at teardown | access to the instance |
 | GitHub | this public repository | free | none | judged repository |
-| Demeter | preprod Blockfrost-compatible endpoint (`DEMETER_API_KEY`) | free plan | not set up yet | provider the scaffold reads |
+| Demeter | preprod Blockfrost-compatible endpoint (`DEMETER_API_KEY`) | free tier, 5 requests a second | account not created yet; free tier needs enrolment to run past 30 days | chosen preprod provider |
 | Blockfrost | preprod project (`BLOCKFROST_PREPROD_KEY`) | free plan | not set up yet | second provider for the frontend |
 | Cardano preprod | deploy wallet, test ADA from the faucet | test ADA only | none | deploys and demo transactions |
 
