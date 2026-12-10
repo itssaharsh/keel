@@ -1,6 +1,8 @@
 import { lockParts, requiredRemainder } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
+import type { UTxO } from "@meshsdk/core";
+
 import { Ballast, hasBundledBlueprint, type SettingsRef } from "./contract.js";
 import { operatorAddress, settingsRefFor } from "./settings.js";
 
@@ -45,13 +47,25 @@ const terms = {
     expect(offline(settingsRef(1)).hash).not.toBe(ballast.hash);
   });
 
-  it("names the position in the lock without locking anything for it", () => {
+  it("binds the treasury into the script: another treasury is another script", () => {
+    const other = new Ballast({
+      provider: undefined as never,
+      network: "preprod",
+      settings: settingsRef(0),
+      treasury: operatorAddress({ ...deployment(0), authKeyHash: "11".repeat(28) }, 0),
+    });
+    expect(other.hash).not.toBe(offline(settingsRef(0)).hash);
+  });
+
+  it("holds both roles of the lock, and names the position and the sponsor without locking anything for them", () => {
     const ballast = offline(settingsRef(0));
     const datum = ballast.rewardLock(terms);
     expect(datum.beneficiary).toEqual({ kind: "script", hash: ballast.hash });
-    expect(datum.locker).toEqual({ kind: "key", hash: terms.sponsorKeyHash });
+    expect(datum.locker).toEqual({ kind: "script", hash: ballast.hash });
+    // In the ascending key order the library asks for.
     expect(datum.vesting).toEqual([
       { policyId: "", assetName: "", total: terms.reward },
+      { policyId: ballast.hash, assetName: terms.sponsorKeyHash, total: 0n },
       { policyId: ballast.hash, assetName: terms.position, total: 0n },
     ]);
     expect(datum.recoveryTime).toBe(terms.end + terms.grace);
@@ -61,7 +75,7 @@ const terms = {
     const datum = offline(settingsRef(0)).rewardLock(terms);
     // lockParts validates the bundle and the value; it throws on a bad lock.
     expect(lockParts({ datum })).toHaveLength(1);
-    // Half way through, half the reward must stay; the position entry needs nothing.
+    // Half way through, half the reward must stay; the two naming entries need nothing.
     expect(requiredRemainder(datum, (terms.start + terms.end) / 2)).toEqual([
       { policyId: "", assetName: "", total: terms.reward / 2n },
     ]);
@@ -78,5 +92,13 @@ const terms = {
     expect(ballast.fundingFee({ ...tied, vesting: [{ ...tied.vesting[0]!, total: 10n }] })).toBe(
       1_000_000n,
     );
+  });
+
+  it("rounds the return fee up, so ten times the fee always covers what comes back", () => {
+    const lock = {
+      input: { txHash: "00".repeat(32), outputIndex: 0 },
+      output: { address: "", amount: [{ unit: "lovelace", quantity: "1000000001" }] },
+    } as UTxO;
+    expect(offline(settingsRef(0)).returnFee(lock)).toBe(100_000_001n);
   });
 });

@@ -37,8 +37,9 @@ depositor ── Open ─────▶ position UTxO at the Ballast script
                            deposit + 1 position token, datum { owner }
 
 sponsor ──── Fund ─────▶ reward lock at the library's vesting validator (unmodified)
-                           beneficiary = Script(ballast)      locker = sponsor's key
-                           vesting = [ (ADA, reward), (ballast policy, position name, 0) ]
+                           beneficiary = Script(ballast)      locker = Script(ballast)
+                           vesting = [ (ADA, reward), (ballast policy, position name, 0),
+                                       (ballast policy, sponsor's key hash, 0) ]
                            start, end, recovery = end + grace
 
 depositor ── Claim ────▶ the library pays what has vested, if Ballast approves:
@@ -48,7 +49,9 @@ depositor ── Claim ────▶ the library pays what has vested, if Ball
 depositor ── Withdraw ─▶ the position is spent and its token burned.
                            No transaction can satisfy a claim on that lock again.
 
-sponsor ──── Recover ──▶ after recovery time, the library's Cancel returns the remainder
+sponsor ──── Recover ──▶ after recovery time, the library's Cancel returns the remainder,
+                           if Ballast approves: the sponsor the lock names signs, and
+                           a tenth of the ADA that comes back is paid to the treasury
 ```
 
 One Aiken validator, [`on-chain/validators/ballast.ak`](on-chain/validators/ballast.ak), is one script hash used for four purposes:
@@ -57,18 +60,18 @@ One Aiken validator, [`on-chain/validators/ballast.ak`](on-chain/validators/ball
 |---|---|
 | `mint` | `Open` mints exactly one position token, named after an output the transaction spends, into a position at the script that its owner signed for; refused while the protocol is paused. `Close` only burns. |
 | `spend` | A position is spent by its owner, and its token is burned in the same transaction. |
-| `withdraw` | The still-there check. The library's vesting validator calls it (as a zero-ADA withdrawal) on every claim of a lock whose beneficiary is Ballast. It checks every such lock in the transaction on its own. |
+| `withdraw` | The approval a reward lock asks for. The library's vesting validator calls it (as a zero-ADA withdrawal) on every claim and on the recovery of a lock that names Ballast as beneficiary and locker. For a claim it is the still-there check. For a recovery it wants the sponsor's signature and the return fee. It judges every such lock in the transaction on its own, and the fee on their sum. |
 | `publish` | Registers the script's stake credential, which the withdrawal needs. Deregistration is refused, so claims cannot be switched off. |
 
-The reward never sits in a Ballast script. It sits in the contracts-library's linear vesting validator, which does the vesting arithmetic, pays the claim, forces the remainder back into the same lock, and lets the sponsor cancel only after the recovery time. The link from a lock to its position is a bundle entry with a total of zero: it locks nothing, and because the library makes every continuing output reproduce the datum exactly, nobody can edit it after the lock is funded.
+The reward never sits in a Ballast script. It sits in the contracts-library's linear vesting validator, which does the vesting arithmetic, pays the claim, forces the remainder back into the same lock, and lets the sponsor cancel only after the recovery time. A lock names its position and its sponsor in two bundle entries with a total of zero: they lock nothing, and because the library makes every continuing output reproduce the datum exactly, nobody can edit them after the lock is funded.
 
 A position's deposit is whatever the position holds beside its token: ADA, or other assets such as a pool's LP tokens. That is how the liquidity stays where the sponsor wants it: a depositor adds liquidity to a pool and deposits the pool's LP token, and taking the token back out is leaving. The validator does not value the deposit; the sponsor who rewards it does. The replay deposits ADA; the devnet test "a position holds a pool's LP token as its deposit, and gives it back" uses a stand-in token.
 
-The full specification, with eight invariants and the threat model, is in [`spec/ballast.md`](spec/ballast.md).
+The full specification, with nine invariants and the threat model, is in [`spec/ballast.md`](spec/ballast.md).
 
 ## What it refuses
 
-Each of these is attempted with a real transaction during the devnet campaign ([`off-chain/src/campaign.ts`](off-chain/src/campaign.ts)), and the test asserts which script refused it and in which purpose. The same rule is also a unit test in [`on-chain/validators/ballast.ak`](on-chain/validators/ballast.ak), where every refused transaction differs from an accepted one in a single field.
+Each of these is attempted with a real transaction during the devnet campaign ([`off-chain/src/campaign.ts`](off-chain/src/campaign.ts)), and the test asserts which script refused it and in which purpose. The same rule is also a unit test in [`on-chain/validators/ballast.ak`](on-chain/validators/ballast.ak), where every refused transaction is an accepted one with one thing changed.
 
 | Refused action | Refused by | Devnet test | Unit test |
 |---|---|---|---|
@@ -80,17 +83,22 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 | Sponsor takes the reward back before the grace period ends | library vesting, `spend` | sponsor's recovery refused before the grace period ends, by the library | (the library's own tests) |
 | Withdrawing someone else's deposit | Ballast, `spend` | withdrawal of someone else's deposit refused | `withdraw_refused_for_a_stranger` |
 | Taking the deposit but keeping the position token | Ballast, `spend` | taking the deposit while keeping the position token refused | `withdraw_refused_without_the_burn` |
+| Sponsor takes the reward back without paying the return fee | Ballast, `withdraw` | sponsor's recovery refused without the return fee | `recovery_refused_without_the_fee` |
+| Someone who is not the sponsor takes the reward back | Ballast, `withdraw` | recovery by someone who is not the sponsor refused, fee or no fee | `recovery_refused_for_a_stranger` |
 
-**Each refusal is also left on chain.** A refused transaction normally leaves no trace, because the builder runs the scripts first and never submits. The campaign therefore builds each refused action a second time without running the scripts, marks it as failing and submits it, paid for by a throwaway account. A node accepts a transaction marked as failing only if one of its scripts really fails; it then keeps the sender's collateral and spends nothing else. So each of these transactions in a block is the chain's own record that the action was refused. `just replay` prints the eight hashes and saves them in `replay.<network>.json`; the devnet test "every refused action is on chain as a failed transaction that cost its collateral" checks them.
+**Each refusal is also left on chain.** A refused transaction normally leaves no trace, because the builder runs the scripts first and never submits. The campaign therefore builds each refused action a second time without running the scripts, marks it as failing and submits it, paid for by a throwaway account. A node accepts a transaction marked as failing only if one of its scripts really fails; it then keeps the sender's collateral and spends nothing else. So each of these transactions in a block is the chain's own record that the action was refused. `just replay` prints the ten hashes and saves them in `replay.<network>.json`; the devnet test "every refused action is on chain as a failed transaction that cost its collateral" checks them.
 
-`just test` runs 35 Aiken checks and 26 off-chain tests, 16 of them against a devnet it starts and stops itself.
+`just test` runs 65 Aiken checks and 31 off-chain tests, 19 of them against a devnet it starts and stops itself.
+
+**The tests are themselves tested.** `just -f on-chain/Justfile mutants` removes or weakens one rule of the validator at a time, 28 times, and runs the Aiken checks against each copy. A copy that still passes every check would mean a rule nobody tests. All 28 are caught.
 
 ## Rules Ballast chose
 
 - **Leaving is two transactions: claim, then withdraw.** A depositor who withdraws first gives up what had vested but was not yet claimed, because the claim needs the position.
 - **Unclaimed rewards at recovery.** A depositor has until the recovery time (campaign end plus the grace period) to claim. From then on the sponsor's recovery takes whatever the lock still holds, vested or not. This is the library's rule and Ballast keeps it; until the sponsor actually recovers, a late claim still works. Tested on the devnet: "after the grace period the sponsor's recovery takes a reward nobody claimed".
 - **Nothing can hold a depositor's money.** The pause flag stops new deposits only. Withdrawing needs the owner's signature and nothing else; claiming reads no flag (`withdraw_cannot_be_paused`, `claim_cannot_be_paused`).
-- **Fees.** 0.5% of the reward a sponsor locks through Ballast, paid when the campaign is funded, and 10% of the reward ADA the sponsor takes back. In the campaign above that is 10 ADA at funding and 50 of the 500 ADA recovered, so the sponsor keeps 450 ADA that a plain lock would have paid to someone who had left. The transaction builders add both as outputs to the operator's address, and the devnet test checks the amounts. **The validator does not enforce them**: a sponsor who builds their own transactions can leave them out.
+- **A leaver's remainder waits for the recovery time.** The library has no early cancel, so a depositor who leaves in the first minute ties up the rest of that lock until then. A sponsor bounds this by funding in periods: one lock per position per period, renewed only for positions still open.
+- **Fees.** 10% of the reward ADA a sponsor takes back, and 0.5% of the reward locked through Ballast, paid when the campaign is funded. In the campaign above that is 50 of the 500 ADA recovered and 10 ADA at funding, so of the 500 ADA a plain lock would have paid to someone who had left, the sponsor gets 450 back. **The validator enforces the return fee:** Ballast is the lock's locker, and it approves a recovery only if the transaction pays the treasury key, a parameter of the script, a tenth of the ADA in every lock it takes back. A lock built to avoid this (the sponsor's own key as locker) never pays out. The funding fee is an output the `fund` builder adds; nothing on chain checks it, because no script runs when a lock is created.
 
 ## Run it
 
@@ -112,12 +120,12 @@ just replay                                       # 120 s campaign, 60 s grace; 
 just replay 60 20                                 # shorter: seconds of campaign, seconds of grace
 ```
 
-The replay uses four accounts of that one wallet: the protocol operator (who owns the pause flag and receives the fees), the sponsor and the two depositors. The operator can also run `just -f off-chain/Justfile pause` and `unpause`.
+The replay uses four accounts of that one wallet: the protocol operator (who owns the pause flag and whose key is the treasury), the sponsor and the two depositors. Ten more accounts each pay the collateral of one recorded refusal. The operator can also run `just -f off-chain/Justfile pause` and `unpause`.
 
 ## How it uses cardano-init and the contracts-library
 
 - **cardano-init 0.6.1** generated the project (`--on-chain aiken --off-chain meshjs --devnet yaci --contracts-library`); that output is the first commit. Its layout is kept: the blueprint in `blueprint/plutus.json` is the only link between on-chain and off-chain code, `.env` is the only connection setting, and `just build`, `just test` and `just clean` work at the top level and in each component. Its worked example (a gift card) is replaced by Ballast.
-- **Linear vesting** (contracts-library, v0.2.0) holds every reward, unmodified and at its own script hash. Ballast uses its script-beneficiary path: `lockParts`, `claimParts` and `cancelParts` from `@contracts-library/meshjs` build every funding, claim and recovery, and the validator reads the library's `VestingDatum`.
+- **Linear vesting** (contracts-library, v0.2.0) holds every reward, unmodified and at its own script hash. Ballast uses its script-beneficiary and script-locker paths: `lockParts`, `claimParts` and `cancelParts` from `@contracts-library/meshjs` build every funding, claim and recovery, and the validator reads the library's `VestingDatum` and the `VestingRedeemer` each lock is spent with. Four unit tests hand one transaction to the library's own `validate_claim` or `validate_cancel` and to Ballast, as the ledger does.
 - **Settings** holds the `pause_protocol` flag that `Open` reads as a reference input, with the library's propose-then-apply change.
 - **Library helpers on-chain**: `token_name_from_ref` names a position token, and `withdraw_zero.accept_registration` is the whole `publish` handler. Off-chain, `registerWithdrawalScript` registers the stake credential and `nftNameFromRef` derives the same name.
 
@@ -127,7 +135,7 @@ What got in the way while building with both tools, with steps to reproduce each
 
 - **Real:** the validator, the reward locks, and every transaction in the tests and the replay. Refused actions are real transactions that a script rejects.
 - **Simulated:** the sponsor and the depositors are accounts of one test wallet, with test ADA. No live programme or pool has used it.
-- **Not built:** on-chain enforcement of the fees; a pool-side contract that creates the reward lock when a deposit is made (the sponsor's key creates the locks, so a depositor reads the lock before relying on it); an audit. The contracts-library is itself a pre-release and not audited.
+- **Not built:** on-chain enforcement of the funding fee; a pool-side contract that creates the reward lock when a deposit is made (the sponsor's key creates the locks, so a depositor reads the lock before relying on it); an audit. The contracts-library is itself a pre-release and not audited.
 - **Networks:** local devnet and preprod only. Nothing here has touched mainnet.
 
 ## What is new here, and what is not

@@ -199,6 +199,14 @@ const REWARD = 1_000n * ADA;
     expect(report.refusals.tokenKeptWithoutBurn).toMatchObject(byBallast("spend"));
   });
 
+  it("sponsor's recovery refused without the return fee", () => {
+    expect(report.refusals.recoveryWithoutFee).toMatchObject(byBallast("withdrawal"));
+  });
+
+  it("recovery by someone who is not the sponsor refused, fee or no fee", () => {
+    expect(report.refusals.recoveryByStranger).toMatchObject(byBallast("withdrawal"));
+  });
+
   // ---- What the campaign paid.
 
   it("pays the stayer in full on both kinds of lock", () => {
@@ -260,6 +268,34 @@ const REWARD = 1_000n * ADA;
     await submit(await ballast.withdraw(stayer.wallet, position));
     expect(await held(stayer.address)).toMatchObject({ quantity: "5000" });
   }, 120_000);
+
+  it("a claim near the end leaves a lock the ledger still accepts", async () => {
+    const { built, name } = await ballast.open(stayer.wallet, DEPOSIT);
+    await submit(built);
+    const position = (await ballast.position(name))!;
+    // 6 ADA over two minutes, already 100 seconds in: 1 ADA has yet to vest,
+    // less than an output may hold.
+    const now = Math.ceil((await chainTime(provider)) / 1000) * 1000;
+    const datum = ballast.rewardLock({
+      sponsorKeyHash: paymentKeyHash(sponsor.address),
+      position: name,
+      reward: 6n * ADA,
+      start: now - 100_000,
+      end: now + 20_000,
+      grace: 10_000,
+    });
+    const lock = (await ballast.lockIn(await submit(await ballast.fund(sponsor.wallet, datum))))!;
+
+    const claim = await ballast.claim(stayer.wallet, lock, datum, { position, validFrom: now });
+    const rest = (await ballast.lockIn(await submit(claim), name))!;
+    // The lock keeps 2.5 ADA, more than the 1 ADA it must, and the rest is paid.
+    expect(rest.output.amount).toMatchObject([{ unit: "lovelace", quantity: "2500000" }]);
+
+    await waitUntil(provider, datum.endTime);
+    const last = await ballast.claim(stayer.wallet, rest, datum, { position });
+    expect(await ballast.lockIn(await submit(last), name)).toBeUndefined();
+    await submit(await ballast.withdraw(stayer.wallet, position));
+  }, 180_000);
 
   it("after the grace period the sponsor's recovery takes a reward nobody claimed", async () => {
     const { built, name } = await ballast.open(stayer.wallet, DEPOSIT);

@@ -11,9 +11,11 @@ after the campaign.
 
 The reward itself is held by the unmodified linear vesting validator of the
 [contracts-library](https://github.com/input-output-hk/contracts-library)
-(beta). Ballast is the lock's *beneficiary*: the library asks Ballast to
-approve every claim, and Ballast approves only when the position the lock
-names is still open.
+(beta). Ballast is the lock's *beneficiary* and its *locker*. The library asks
+the beneficiary to approve every claim, and Ballast approves only when the
+position the lock names is still open. The library asks the locker to approve
+the recovery, and Ballast approves it only for the sponsor the lock names, with
+a tenth of the ADA that comes back paid to the protocol's treasury.
 
 The **operator** can pause new deposits through a contracts-library Settings
 instance. Nothing can pause a withdrawal or a claim.
@@ -23,8 +25,8 @@ instance. Nothing can pause a withdrawal or a claim.
 | Actor     | Role                                                                                    |
 |-----------|-----------------------------------------------------------------------------------------|
 | Depositor | Opens a position with a deposit, claims the reward as it vests, withdraws when leaving.  |
-| Sponsor   | Locks a reward for a position with its own key; recovers what is left after the grace period. |
-| Operator  | Owns the Settings instance: launches it, proposes/applies `pause_protocol`, and receives the protocol fees. |
+| Sponsor   | Locks a reward for a position with its own key; recovers what is left after the grace period, less the return fee. |
+| Operator  | Owns the Settings instance: launches it, proposes/applies `pause_protocol`. Its key is the treasury the protocol fees are paid to. |
 
 ## Assets
 
@@ -46,6 +48,9 @@ instance. Nothing can pause a withdrawal or a claim.
 
 Parameters:
 - `vesting_hash: ScriptHash`: the library's linear vesting validator.
+- `treasury: VerificationKeyHash`: the key the return fee is paid to. It is
+  part of the script, so no one can redirect the fee or change its rate on a
+  deployed instance.
 - `settings_policy: PolicyId`, `settings_token_name: AssetName`: the settings
   NFT of the Settings instance that can pause new deposits.
 
@@ -53,14 +58,15 @@ Position datum: `PositionDatum { owner: VerificationKeyHash }`.
 
 Mint redeemer: `MintAction = Open { seed: OutputReference } | Close`
 (`Open` = constructor 0, `Close` = constructor 1). The other purposes ignore
-their redeemer.
+their own redeemer; `withdraw` reads the redeemer each vesting input is spent
+with (the library's `VestingRedeemer = Claim | Cancel`).
 
 | Purpose | Must hold |
 |---------|-----------|
 | `mint`, `Open { seed }` | The Settings UTxO is a reference input and `pause_protocol` is `False`. Exactly one asset of this policy is minted: `+1` of `token_name_from_ref(seed)`. `seed` is among the inputs. Exactly one output holds the token; it is at this script, has no reference script, and carries an inline `PositionDatum`. Whatever else that output holds is the deposit. The datum's `owner` signs. |
 | `mint`, `Close` | Every quantity of this policy in the transaction's mint is negative. |
 | `spend` (a position) | The datum's `owner` signs, and every token of this policy in the spent UTxO is burned in the transaction. |
-| `withdraw` (the still-there check) | For **every** input at `vesting_hash` with an inline `VestingDatum`: its `locker` is not this script; and if its `beneficiary` is this script, then (a) its bundle has exactly one entry under this policy, naming a position; (b) a **reference input** at this script holds one token of that name; (c) that position's `owner` signs. Inputs at `vesting_hash` whose beneficiary is someone else are ignored. |
+| `withdraw` (reward locks) | Every input at `vesting_hash` must carry an inline `VestingDatum`. One that names this script as neither `beneficiary` nor `locker` is ignored. One that names it must name it as **both**, and is then judged by the redeemer it is spent with. **`Claim`, the still-there check:** (a) every bundle entry under this policy has a total of 0; (b) exactly one of them has a 32-byte name, the position; (c) a **reference input** at this script holds one token of that name; (d) that position's `owner` signs. **`Cancel`, the return fee:** (a) exactly one bundle entry under this policy has a 28-byte name, the sponsor's key hash; (b) that key signs. Over the whole transaction, the lovelace in outputs to the `treasury` key, times 10, is at least the lovelace in all the locks spent with `Cancel`. |
 | `publish` | The certificate registers a credential (the library's `withdraw_zero.accept_registration`). Deregistration and delegation are refused. |
 
 ### Library validators, used unchanged
@@ -69,11 +75,14 @@ their redeemer.
   with:
   - `beneficiary = Script(ballast)`, so every `Claim` needs Ballast's
     zero-ADA withdrawal in the same transaction;
-  - `locker = VerificationKey(sponsor)`;
-  - `vesting = [(ADA, reward), (ballast policy, position name, 0)]`. The second
-    entry locks nothing. It names the position, inside a datum the library
-    forces every continuing output to reproduce exactly, so the link cannot be
-    edited after the lock is created;
+  - `locker = Script(ballast)`, so the `Cancel` needs it too;
+  - `vesting = [(ADA, reward), (ballast policy, position name, 0), (ballast
+    policy, sponsor key hash, 0)]`, in the ascending key order the library
+    asks for. The last two entries lock nothing. They name the position and
+    the sponsor, inside a datum the library forces every continuing output to
+    reproduce exactly, so neither can be edited after the lock is created. A
+    position name is a Blake2b-256 hash (32 bytes) and a key hash is 28 bytes,
+    so the two entries cannot be taken for one another;
   - `start_time`, `end_time`, and `recovery_time = end_time + grace`.
 - **Settings** holds `pause_protocol: Bool`. Changing it takes a proposal and
   an apply, by the operator's key.
@@ -87,7 +96,7 @@ their redeemer.
 | Fund | sponsor | | | one reward lock per position, at the vesting script | sponsor |
 | Claim | reward lock | position | | the unvested remainder, same address and datum (none once fully vested) | owner; withdrawal: 0 ADA from `Script(ballast)` |
 | Withdraw | position | | `-1` position token | deposit to the owner | owner |
-| Recover | reward lock, after `recovery_time` | | | remainder to the sponsor | sponsor |
+| Recover | reward lock, after `recovery_time` | | | a tenth of the lock's ADA to the treasury; the rest to the sponsor | sponsor; withdrawal: 0 ADA from `Script(ballast)` |
 
 Leaving is two transactions: Claim, then Withdraw. A depositor who withdraws
 without claiming first gives up what had vested: the claim needs the position,
@@ -110,8 +119,14 @@ and it is gone.
   sponsor.
 - **B6 (exit is always open).** Withdraw needs the owner's signature and the
   burn. It reads no Settings, no clock and no other party's state.
-- **B7 (never the locker).** Ballast approves no transaction that spends a
-  vesting UTxO naming it as `locker`, so it can never authorize a `Cancel`.
+- **B7 (both roles or neither).** Ballast approves no transaction that spends
+  a vesting UTxO naming it in only one of the two roles. A lock that could pay
+  out through the still-there check can therefore only come back through the
+  return fee.
+- **B9 (what comes back pays the fee).** A `Cancel` on a Ballast lock is valid
+  only if the sponsor the lock names signs and the transaction pays the
+  treasury at least a tenth of the ADA in every lock it cancels, added up, so
+  one payment never settles two recoveries.
 - **B8 (pause stops deposits only).** `pause_protocol` is read by `Open` and by
   nothing else.
 
@@ -124,7 +139,16 @@ and it is gone.
   recovers, a claim still works.
 - **Recovery waits for the grace period.** A sponsor cannot take a leaver's
   remainder back early: the library allows `Cancel` only after
-  `recovery_time`.
+  `recovery_time`. A depositor who leaves in the first minute therefore ties
+  up the whole reward of that lock until then. A sponsor bounds this by
+  funding in periods: a lock per position per period, renewed only for
+  positions that are still open.
+- **Fees.** The return fee, 10% of the ADA a sponsor takes back, is enforced
+  by the validator (B9). The funding fee, 0.5% of the reward locked, is an
+  output the `fund` builder adds; nothing on chain checks it, because no
+  script runs when a lock is created.
+- **The fee is on everything that comes back,** vested or not: a reward the
+  depositor earned and never claimed pays it too.
 
 ## Threat model and known assumptions
 
@@ -163,8 +187,33 @@ block records the refusal on chain.
   (B2; `claim_refused_with_another_position`; devnet "claim on an old lock
   refused with a new deposit")
 - **Early recovery by the sponsor.** Refused by the library's vesting
-  validator. (devnet "sponsor's recovery refused before the grace period ends,
-  by the library")
+  validator, with Ballast's approval and the fee in place.
+  (`recovery_refused_by_the_library_until_the_grace_period_is_over`; devnet
+  "sponsor's recovery refused before the grace period ends, by the library")
+- **Recovery without the fee.** Refused whether the fee is missing, one
+  lovelace short, paid to another key, paid to a script with the treasury's
+  hash, or paid once for two locks. (B9; `recovery_refused_without_the_fee`,
+  `recovery_refused_one_lovelace_short`,
+  `recovery_refused_when_the_fee_goes_elsewhere`,
+  `recovery_refused_when_the_fee_goes_to_a_script_with_the_treasury_hash`,
+  `two_recoveries_refused_with_the_fee_of_one`,
+  `claim_and_recovery_refused_when_the_recovery_skips_the_fee`; devnet
+  "sponsor's recovery refused without the return fee")
+- **Recovery by someone else.** Only the sponsor the lock names takes the
+  remainder: not a stranger who pays the fee, and not the depositor.
+  (B9; `recovery_refused_for_a_stranger`,
+  `recovery_refused_for_the_position_owner`,
+  `recovery_refused_when_the_sponsor_is_named_under_another_policy`; devnet
+  "recovery by someone who is not the sponsor refused, fee or no fee")
+- **A lock built to skip the fee.** A sponsor who keeps its own key as the
+  locker could recover without Ballast. Such a lock never pays out, so it is
+  of no use as a reward. (B7;
+  `claim_refused_when_the_sponsor_kept_the_locker_role`,
+  `recovery_refused_when_ballast_is_only_the_locker`)
+- **A cliff dressed as a linear schedule.** A naming entry with a total above
+  0 would make the library hold every claim back until the end, since no
+  token of the Ballast policy can sit in a lock. Ballast approves no claim on
+  such a lock. (`claim_refused_when_a_named_entry_hides_a_cliff`)
 - **Taking someone's deposit.** Only the owner's key spends a position.
   (`withdraw_refused_for_a_stranger`; devnet "withdrawal of someone else's
   deposit refused")
@@ -175,18 +224,29 @@ block records the refusal on chain.
 - **Spending and claiming at once.** A position that is spent in the
   transaction instead of referenced does not approve a claim.
   (`claim_refused_when_the_position_is_spent_not_referenced`)
-- **Ballast as a locker.** (B7; `refuses_to_act_as_the_locker`)
 - **Trapped funds.** No pause, deadline or third party stands between an owner
   and their deposit, or between a depositor with an open position and a vested
   reward. (B6, B8; `withdraw_cannot_be_paused`, `claim_cannot_be_paused`;
   devnet "a paused protocol refuses new deposits")
-- **Losing the stake credential.** The script refuses to deregister it, so
-  nobody can make every claim fail by removing it.
-  (`deregistration_refused`)
-- **Malformed locks.** A lock that names no position, or two, is never
-  approved; it stays for the sponsor to recover.
+- **Losing the stake credential.** The script refuses to deregister it, and
+  to delegate it, so nobody can make every claim fail by removing it.
+  (`deregistration_refused`, `delegation_refused`,
+  `registration_with_delegation_refused`)
+- **Malformed locks.** A lock that names no position, or two, never pays out;
+  it stays for the sponsor to recover. A lock that names no sponsor, or two,
+  can never be recovered: `fund` always names exactly one.
   (`claim_refused_when_the_lock_names_no_position`,
-  `claim_refused_when_the_lock_names_two_positions`)
+  `claim_refused_when_the_lock_names_two_positions`,
+  `recovery_refused_when_the_lock_names_no_sponsor`,
+  `recovery_refused_when_the_lock_names_two_sponsors`,
+  `refused_when_a_vesting_input_carries_a_datum_hash`)
+- **The library and Ballast on one transaction.** The unit tests above call
+  Ballast alone. Four more hand the same transaction to the library's own
+  `validate_claim` or `validate_cancel` and to Ballast, as the ledger does.
+  (`claim_passes_the_library_and_ballast_together`,
+  `claim_after_withdrawing_passes_the_library_and_is_refused_by_ballast`,
+  `claim_after_withdrawing_refused_by_ballast`,
+  `recovery_passes_the_library_and_ballast_together`)
 
 ### Assumptions / out of scope
 
@@ -200,19 +260,33 @@ block records the refusal on chain.
   be spent whole), so the deposit a sponsor saw is the deposit that stays.
 - **Unclaimed rewards can be recovered** after the grace period (see *Rules*).
 - **Withdrawing before claiming** gives up the vested, unclaimed part.
-- **Fees are charged by the transaction builders, not by the validator.**
-  `fund` adds an output of 0.5% of the reward tied to positions, and `recover`
-  one of 10% of the ADA taken back, both to the operator's address (the key
-  that owns the Settings instance). A sponsor who builds their own
-  transactions can leave them out. Enforcing the return fee on-chain would
-  mean making Ballast the lock's `locker`, which this version refuses (B7).
+- **The funding fee is not enforced on chain** (see *Rules*). A sponsor who
+  builds their own funding transaction can leave it out.
+- **Who gains when a depositor leaves.** The operator earns 10% of a reward
+  that comes back and 0.5% of one that is paid out, and a depositor who leaves
+  at once costs a sponsor those fees and the wait until `recovery_time`.
+  Nothing on chain stops an operator, or anyone, from depositing in order to
+  leave. A sponsor decides which positions to fund and for how long: funding
+  in periods (see *Rules*) bounds the cost to one period's reward.
+- **Only locks at `vesting_hash` are checked.** Ballast's withdrawal is valid
+  in any transaction that spends no input at `vesting_hash`, for anyone. A
+  lock at any other script (a fork of the library, another version of its
+  vesting validator) that named Ballast would be approved without a position.
+  `fund` only ever creates locks at `vesting_hash`.
+- **Rewards sent to the script's stake credential.** A stake pool could name
+  the Ballast credential as its reward account. The library's builder
+  withdraws exactly 0, which the ledger refuses while the account holds a
+  balance; anyone can clear it with a withdrawal of the balance in a
+  transaction of their own, since such a transaction spends no lock.
 - **A lock tied to a position of another Ballast instance** (another Settings
   instance, hence another script hash) is a plain script-beneficiary lock of
   that other instance. This script ignores it.
 - **Anyone can lock a reward for any position.** It is a gift: only the
   position's owner can claim it.
 - **Position address.** `Open` fixes the payment credential, not the stake
-  credential: an owner may attach their own stake key to their deposit.
+  credential: an owner may attach their own stake key to their deposit. The
+  `open` builder does not, and `position(name)` looks only at the address
+  without one; a claim takes the position UTxO itself, wherever it is.
 - **Reference inputs and inputs are disjoint** under the current ledger rules.
   If a later protocol version allowed the same UTxO in both, a claim and the
   withdrawal could share one transaction; the claim would still be bounded by

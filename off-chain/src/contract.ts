@@ -26,6 +26,7 @@ import {
   lockParts,
   nftNameFromRef,
   registerWithdrawalScript,
+  sortVestingBundle,
   type VestingDatum,
   vestingScript,
   vestingScriptAddress,
@@ -38,10 +39,12 @@ import { bundledBlueprint } from "./blueprint.generated.js";
 // A depositor opens a position (their ADA plus a position token, at the
 // Ballast script). The sponsor locks the reward in the contracts-library's
 // linear vesting contract, unchanged, with the Ballast script as beneficiary
-// and the position named in the lock. The library asks the beneficiary to
-// approve every claim; Ballast approves only while that position is open.
-// Withdrawing the deposit burns the token, so later claims are refused and
-// the unvested reward stays in the lock for the sponsor to recover.
+// and as locker, and the position and the sponsor named in the lock. The
+// library asks the beneficiary to approve every claim; Ballast approves only
+// while that position is open. Withdrawing the deposit burns the token, so
+// later claims are refused and the unvested reward stays in the lock. The
+// library asks the locker to approve the recovery; Ballast approves it for
+// the sponsor, with a tenth of the ADA that comes back paid to the treasury.
 //
 // This module has no Node-only dependencies (no `fs`), so it is safe to import
 // in a browser frontend as well as a backend. The on-chain blueprint is bundled
@@ -134,17 +137,25 @@ export async function findSettingsUtxo(
 }
 
 /**
- * Protocol fees, in basis points. These builders add them as outputs to the
- * treasury; the validator does not check them (see spec/ballast.md).
+ * Protocol fees, in basis points, paid to the treasury. The validator refuses
+ * a recovery that does not pay the return fee. The funding fee is added by
+ * `fund` and is not checked on chain (see spec/ballast.md).
  */
 export const FUNDING_FEE_BPS = 50n; // 0.5% of the reward locked through Ballast
 export const RETURN_FEE_BPS = 1_000n; // 10% of the reward ADA a sponsor recovers
 // An output cannot hold less than the ledger's minimum (just under 1 ADA).
 const SMALLEST_FEE = 1_000_000n;
 const feeOf = (lovelace: bigint, bps: bigint): bigint => {
-  const fee = (lovelace * bps) / 10_000n;
+  // Rounded up: the validator wants ten times the fee to cover what returns.
+  const fee = (lovelace * bps + 9_999n) / 10_000n;
   return fee > SMALLEST_FEE ? fee : SMALLEST_FEE;
 };
+/**
+ * The least ADA a reward lock holds. The library's default (1.5 ADA) is under
+ * the ledger's minimum for a lock that names a position and a sponsor, so a
+ * claim near the end of a schedule would leave an output too small to exist.
+ */
+const LOCK_MIN_LOVELACE = 2_500_000n;
 const lovelaceIn = (utxo: UTxO): bigint =>
   BigInt(utxo.output.amount.find((asset) => asset.unit === "lovelace")?.quantity ?? 0);
 
@@ -155,7 +166,7 @@ export type BallastInput = {
   network: NetworkInput;
   /** The Settings instance whose `pause_protocol` flag gates new deposits. */
   settings: SettingsRef;
-  /** The address the protocol fees are paid to. */
+  /** The key address the protocol fees are paid to; its key hash is a script parameter. */
   treasury: string;
   /**
    * Computes the scripts' execution units in place of the builder's own
@@ -239,7 +250,7 @@ export type RewardTerms = {
 export class Ballast {
   /** The one script behind every purpose: mint, spend, withdraw, publish. */
   readonly script: PlutusScript;
-  /** Its hash: the position policy id and the reward locks' beneficiary. */
+  /** Its hash: the position policy id, and the reward locks' beneficiary and locker. */
   readonly hash: string;
   /** The address positions live at. */
   readonly address: string;
@@ -273,6 +284,7 @@ export class Ballast {
     this.vestingHash = resolveScriptHash(vesting.code, vesting.version);
     const code = applyParamsToScript(findValidator(bundledBlueprint, "ballast.mint"), [
       this.vestingHash,
+      paymentKeyHash(input.treasury),
       input.settings.policyId,
       input.settings.tokenName,
     ]);
@@ -283,8 +295,8 @@ export class Ballast {
 
   /**
    * Register the script's stake credential, once per network. The library
-   * calls the beneficiary as a zero-ADA withdrawal, and the ledger accepts a
-   * withdrawal only from a registered credential.
+   * calls the beneficiary and the locker as a zero-ADA withdrawal, and the
+   * ledger accepts a withdrawal only from a registered credential.
    */
   register = (payer: TxWallet): Promise<BuiltTx> =>
     this.builder.build([registerWithdrawalScript(this.script)], { payer });
@@ -350,18 +362,21 @@ export class Ballast {
     (await this.provider.fetchAddressUTxOs(this.address, this.hash + name))[0];
 
   /**
-   * The library vesting datum for a reward tied to a position. The second
-   * bundle entry locks nothing (its total is zero): it names the position
-   * whose owner may claim.
+   * The library vesting datum for a reward tied to a position. Ballast holds
+   * both roles, so it approves every claim and the recovery. Two bundle
+   * entries lock nothing (their total is zero): under the Ballast policy they
+   * name the position whose owner may claim, and the key of the sponsor who
+   * may take back what is left.
    */
   rewardLock(terms: RewardTerms): VestingDatum {
     return {
       beneficiary: { kind: "script", hash: this.hash },
-      locker: { kind: "key", hash: terms.sponsorKeyHash },
-      vesting: [
+      locker: { kind: "script", hash: this.hash },
+      vesting: sortVestingBundle([
         { policyId: "", assetName: "", total: terms.reward },
         { policyId: this.hash, assetName: terms.position, total: 0n },
-      ],
+        { policyId: this.hash, assetName: terms.sponsorKeyHash, total: 0n },
+      ]),
       startTime: terms.start,
       endTime: terms.end,
       recoveryTime: terms.end + terms.grace,
@@ -390,7 +405,7 @@ export class Ballast {
     const fee = this.fundingFee(...datums);
     return this.builder.build(
       [
-        ...datums.map((datum) => lockParts({ datum })),
+        ...datums.map((datum) => lockParts({ datum, minUtxoLovelace: LOCK_MIN_LOVELACE })),
         fee > 0n &&
           output({ address: this.treasury, value: { lovelace: fee }, label: "funding fee" }),
       ],
@@ -432,6 +447,7 @@ export class Ballast {
           datum,
           validFrom: options.validFrom ?? (await chainTime(this.provider)),
           authorizer: { scriptCbor: this.script.code },
+          minUtxoLovelace: LOCK_MIN_LOVELACE,
         }),
         options.position !== undefined &&
           referenceInput({ utxo: options.position, label: "position" }),
@@ -468,27 +484,34 @@ export class Ballast {
   /**
    * After the grace period, the sponsor takes back whatever is still in the
    * lock, vested or not, through the library's `cancelParts`, and pays the
-   * return fee out of it. `validFrom` defaults to the chain's time.
+   * return fee out of it. Ballast, the locker, approves only with that fee
+   * and the signature of the sponsor the lock names: the wallet, unless
+   * `sponsor` names another key that will sign. `validFrom` defaults to the
+   * chain's time.
    */
   recover = async (
-    sponsor: TxWallet,
+    wallet: TxWallet,
     lock: UTxO,
     datum: VestingDatum,
-    validFrom?: number,
-  ): Promise<BuiltTx> =>
-    this.builder.build(
+    options: { validFrom?: number; sponsor?: string } = {},
+  ): Promise<BuiltTx> => {
+    const { changeAddress } = await this.builder.readPayer(wallet);
+    return this.builder.build(
       [
         ...cancelParts({
           vestingUtxo: lock,
           datum,
-          validFrom: validFrom ?? (await chainTime(this.provider)),
+          validFrom: options.validFrom ?? (await chainTime(this.provider)),
+          authorizer: { scriptCbor: this.script.code },
         }),
         output({
           address: this.treasury,
           value: { lovelace: this.returnFee(lock) },
           label: "return fee",
         }),
+        guard.pubKey({ keyHash: options.sponsor ?? paymentKeyHash(changeAddress) }),
       ],
-      { payer: sponsor },
+      { payer: wallet },
     );
+  };
 }

@@ -15,6 +15,11 @@ build:
 test:
     @aiken check
 
+# Remove one rule of the validator at a time and check that a test then fails
+# (see mutants.py). A few minutes; needs python3. Not part of `test`.
+mutants:
+    @python3 mutants.py
+
 clean:
     @rm -rf build/
     @rm -f plutus.json

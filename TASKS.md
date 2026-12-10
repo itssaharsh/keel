@@ -27,11 +27,13 @@ Times are IST (UTC+5:30).
 - [x] transaction builders on the library's `lockParts`, `claimParts`, `cancelParts`; campaign runner; devnet tests of the refused actions and the amounts paid
 - [x] `just replay`: one campaign on the devnet, plain lock against Ballast
 - [x] protocol fees as outputs in `fund` and `recover`
+- [x] the return fee enforced by the validator: Ballast is the lock's locker, and a recovery needs the sponsor's signature and a tenth to the treasury key
+- [x] independent review of the validator (no way to take or freeze funds found); its test gaps closed, and a mutation check added (`just -f on-chain/Justfile mutants`)
 - [ ] preprod: Settings instance, stake registration, `just replay`; script address, policy id and transaction links in the README
 - [x] each refused action also recorded on chain as a failed transaction (devnet; the replay and its test)
 - [ ] refused actions recorded on preprod, with their links in the README
 - [ ] frontend: `just frontend` against preprod, wallet connect, plain lock and Ballast side by side, `.env.example`
-- [ ] dependency audit and a review by someone who did not write the code
+- [ ] dependency audit; a second review, of the return-fee rule
 - [ ] pitch PDF in `pitch/`
 
 ## Before every checkpoint

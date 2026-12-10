@@ -13,12 +13,7 @@ import {
   validity,
 } from "@meshsdk/core";
 import { deserializeTx } from "@meshsdk/core-cst";
-import {
-  cancelRedeemer,
-  claimParts,
-  type VestingDatum,
-  vestingScript,
-} from "@contracts-library/meshjs";
+import { cancelParts, claimParts, type VestingDatum } from "@contracts-library/meshjs";
 
 import {
   Ballast,
@@ -70,7 +65,7 @@ export type CampaignInput = {
 export type RecordedRefusal = Refusal & { recordedTx?: string };
 
 /** How many refused actions a campaign tries: `record` needs as many payers. */
-export const REFUSED_ACTIONS = 8;
+export const REFUSED_ACTIONS = 10;
 
 /**
  * Give each payer two small UTxOs, one of them to lose as collateral, in one
@@ -127,6 +122,8 @@ export type CampaignReport = {
     earlyRecovery: RecordedRefusal;
     withdrawByNonOwner: RecordedRefusal;
     tokenKeptWithoutBurn: RecordedRefusal;
+    recoveryWithoutFee: RecordedRefusal;
+    recoveryByStranger: RecordedRefusal;
   };
   /** Reward lovelace each depositor received, per kind of lock. */
   paid: {
@@ -160,7 +157,6 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
   const { provider, ballast, sponsor, stayer, leaver, deposit, reward } = input;
   const log = input.log ?? (() => undefined);
   const transactions: CampaignReport["transactions"] = [];
-  const vesting = vestingScript();
 
   const submit = async (step: string, actor: Actor, built: BuiltTx): Promise<string> => {
     await built.sign();
@@ -242,10 +238,14 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
   const half = start + input.durationMs / 2;
   const terms = { sponsorKeyHash: keyOf(sponsor), reward, start, end, grace: input.graceMs };
   const tied = (position: string) => ballast.rewardLock({ ...terms, position });
+  /** The same reward in the library's lock as it comes: paid to a key, recovered by a key. */
   const plain = (actor: Actor): VestingDatum => ({
-    ...tied(""),
     beneficiary: { kind: "key", hash: keyOf(actor) },
+    locker: { kind: "key", hash: keyOf(sponsor) },
     vesting: [{ policyId: "", assetName: "", total: reward }],
+    startTime: start,
+    endTime: end,
+    recoveryTime: end + input.graceMs,
   });
   const datums = {
     stayerBallast: tied(stayerPosition.name),
@@ -352,17 +352,31 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
     true,
   );
 
+  /**
+   * The library's Cancel with Ballast called as the locker, and nothing else,
+   * stated honestly as happening at `validFrom`. The library's builder will
+   * not write a time before the recovery time, so the validity is set here.
+   */
+  const cancelOf = (ballast: Ballast, utxo: UTxO, datum: VestingDatum, validFrom: number) => [
+    ...cancelParts({
+      vestingUtxo: utxo,
+      datum,
+      validFrom: Math.max(validFrom, datum.recoveryTime),
+      authorizer: { scriptCbor: ballast.script.code },
+    }).filter((part) => !(part && "kind" in part && part.kind === "validity")),
+    validity({ from: validFrom }),
+  ];
+
   const earlyRecovery = await tried(sponsor, (ballast, payer) =>
-    // The library's Cancel, stated honestly as happening now.
+    // A full recovery, fee included, before the grace period is over.
     ballast.builder.build(
       [
-        spend.plutus({
-          utxo: locks.leaverBallast,
-          script: vesting,
-          redeemer: { data: cancelRedeemer() },
+        ...cancelOf(ballast, locks.leaverBallast, datums.leaverBallast, now),
+        output({
+          address: ballast.treasury,
+          value: { lovelace: ballast.returnFee(locks.leaverBallast) },
         }),
         guard.pubKey({ keyHash: keyOf(sponsor) }),
-        validity({ from: now }),
       ],
       { payer: payer.wallet },
     ),
@@ -456,6 +470,21 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
   // ---- Recovery: after the grace period the sponsor takes back what the
   // leaver's Ballast lock still holds.
   await waitUntil(provider, end + input.graceMs + 2000);
+  const afterGrace = await chainTime(provider);
+  const recoveryWithoutFee = await tried(sponsor, (ballast, payer) =>
+    ballast.builder.build(
+      [
+        ...cancelOf(ballast, leaverBallastRest, datums.leaverBallast, afterGrace),
+        guard.pubKey({ keyHash: keyOf(sponsor) }),
+      ],
+      { payer: payer.wallet },
+    ),
+  );
+  const recoveryByStranger = await tried(
+    leaver,
+    (ballast, payer) => ballast.recover(payer.wallet, leaverBallastRest, datums.leaverBallast),
+    true,
+  );
   await recordedLanded();
   const recoveryTx = await submit(
     "sponsor recovers the leaver's unvested reward",
@@ -494,6 +523,8 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
       earlyRecovery,
       withdrawByNonOwner,
       tokenKeptWithoutBurn,
+      recoveryWithoutFee,
+      recoveryByStranger,
     },
     paid: {
       stayer: { plain: stayerPlain.paid, ballast: stayerBallast.paid },

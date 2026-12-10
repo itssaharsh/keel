@@ -1,63 +1,30 @@
-//// The still-there check: Ballast as the script beneficiary of a library
-//// vesting lock.
+//// The still-there check: what Ballast asks before a reward lock pays out.
 ////
-//// A reward lock is a `contracts_library` linear vesting UTxO whose
-//// `beneficiary` is the Ballast script. The library's `Claim` asks only that
-//// a withdrawal for that script is present; what the withdrawal approves is
-//// decided here. A lock names its position in a bundle entry under the
-//// Ballast policy with a total of 0, which the library accepts and carries
-//// through every continuation.
+//// A reward lock names its position in a bundle entry under the Ballast
+//// policy with a total of 0, which the library accepts and carries through
+//// every continuation (see `ballast/reward_lock`). A claim is approved only
+//// while that position is open and its owner signs.
 
 use aiken/collection/list
 use aiken/crypto.{ScriptHash, VerificationKeyHash}
+use aiken/primitive/bytearray
 use ballast/position.{PositionDatum}
 use cardano/address.{Script}
 use cardano/assets
-use cardano/transaction.{InlineDatum, Input, Transaction}
+use cardano/transaction.{InlineDatum, Input}
 use contracts_library/vesting/types.{VestingDatum}
 
-/// Approve every vesting input of this transaction that relies on Ballast.
-///
-/// The library warns that one withdrawal satisfies every check for its
-/// credential in a transaction, so this walks **all** inputs at the vesting
-/// script: each lock with Ballast as beneficiary needs its own live position
-/// and that position owner's signature.
-///
-/// Fails the transaction when a vesting input has no inline `VestingDatum`,
-/// or names Ballast as its `locker`: Ballast never approves a recovery.
-pub fn validate_claims(
-  own_hash: ScriptHash,
-  vesting_hash: ScriptHash,
-  tx: Transaction,
-) -> Bool {
-  let Transaction { inputs, reference_inputs, extra_signatories, .. } = tx
-  let own = Script(own_hash)
-  let vesting = Script(vesting_hash)
-
-  list.all(
-    inputs,
-    fn(input) {
-      if input.output.address.payment_credential == vesting {
-        expect InlineDatum(data) = input.output.datum
-        expect lock: VestingDatum = data
-        expect lock.locker != own
-        if lock.beneficiary == own {
-          position_is_live(lock, own_hash, reference_inputs, extra_signatories)
-        } else {
-          True
-        }
-      } else {
-        True
-      }
-    },
-  )
-}
+/// Length of a position token name: `token_name_from_ref` is a Blake2b-256
+/// hash. The sponsor's entry is a 28-byte key hash, so the two never mix.
+pub const position_name_length = 32
 
 /// Is the position this lock names still open, and did its owner sign?
 ///
 /// The position must be a **reference** input: a withdrawal spends it and
 /// burns its token, after which no UTxO can carry that token again.
-fn position_is_live(
+///
+/// Fails the transaction unless the bundle names exactly one position.
+pub fn position_is_live(
   lock: VestingDatum,
   own_hash: ScriptHash,
   reference_inputs: List<Input>,
@@ -65,7 +32,9 @@ fn position_is_live(
 ) -> Bool {
   expect [entry] = list.filter(
     lock.vesting,
-    fn(asset) { asset.policy == own_hash },
+    fn(asset) {
+      asset.policy == own_hash && bytearray.length(asset.name) == position_name_length
+    },
   )
 
   expect Some(position) = list.find(

@@ -300,7 +300,7 @@ async function replay(durationSeconds: number, graceSeconds: number): Promise<vo
   console.log(`Position address:    ${ballast.address}`);
 
   // Each refused action is also put on chain as a failed transaction, paid for
-  // by an account of its own (4 to 11), which the operator keeps funded.
+  // by an account of its own (4 to 13), which the operator keeps funded.
   const payers = await Promise.all(
     Array.from({ length: REFUSED_ACTIONS }, (_, index) => actor(4 + index)),
   );
