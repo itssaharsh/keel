@@ -14,6 +14,9 @@ node_modules/
 # connection seam and is committed.
 off-chain/.env
 
+# A devnet's Settings deployment and replay: gone when the devnet resets
+off-chain/*.devnet.json
+
 # IDE
 .idea/
 .vscode/

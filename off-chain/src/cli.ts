@@ -1,9 +1,14 @@
-import { getBundledValidators, hasBundledBlueprint } from "./contract.js";
+import { writeFileSync } from "node:fs";
+
+import { output, TxBuilder } from "@meshsdk/core";
+
+import { type Actor, type CampaignReport, playCampaign } from "./campaign.js";
+import { Ballast, findSettingsUtxo, hasBundledBlueprint } from "./contract.js";
 import {
-  createGiftCardContractFromEnv,
+  type BallastEnv,
+  createBallastFromEnv,
   createWalletFromEnv,
-  DEPLOYMENT_FILE,
-  type GiftCardEnv,
+  deploymentFile,
   loadDeployment,
   loadEnv,
   resolveNetwork,
@@ -12,19 +17,25 @@ import {
   waitForTx,
   waitUntil,
 } from "./node.js";
-import { launchSettings } from "./settings.js";
+import {
+  launchSettings,
+  operatorAddress,
+  ProtocolSettings,
+  settingsRefFor,
+} from "./settings.js";
 
-// Runnable entry point for `just dev` / `npm start` and the Settings and gift
-// card commands. It submits real transactions when the blueprint is bundled and
-// the required environment variables are present, and degrades to guidance
-// otherwise. The blueprint is bundled from ../blueprint/plutus.json before this
-// runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
+// Runnable entry point for `just dev` / `npm start`, the Settings commands and
+// the campaign replay. It submits real transactions when the blueprint is
+// bundled and the required environment variables are present, and degrades to
+// guidance otherwise. The blueprint is bundled from ../blueprint/plutus.json
+// before this runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
 //
-//   npm start                                 # status: blueprint + env + settings
+//   npm start                                  # status: blueprint + env + settings
 //   npx tsx src/cli.ts settings-init [delayMs] # launch the Settings instance
 //   npx tsx src/cli.ts pause | unpause         # propose + apply the pause flag
-//   npx tsx src/cli.ts create <name> <lovelace>
-//   npx tsx src/cli.ts redeem <createTxHash>
+//   npx tsx src/cli.ts replay [seconds] [graceSeconds]
+
+const ADA = 1_000_000n;
 
 async function printStatus(): Promise<void> {
   if (!hasBundledBlueprint()) {
@@ -34,12 +45,7 @@ async function printStatus(): Promise<void> {
     );
     return;
   }
-
-  const { giftCard, redeem } = getBundledValidators();
-  console.log("Bundled on-chain blueprint:");
-  console.log(`  gift_card (mint):  ${giftCard.length} hex chars`);
-  console.log(`  redeem    (spend): ${redeem.length} hex chars`);
-  console.log("");
+  console.log("Bundled on-chain blueprint: ballast (mint, spend, withdraw, publish).");
 
   const env = loadEnv();
   if (!env.ok) {
@@ -48,13 +54,15 @@ async function printStatus(): Promise<void> {
     return;
   }
 
-  const deployment = loadDeployment();
+  const deployment = loadDeployment(deploymentFile(env.env));
   if (deployment === null) {
     console.log("Environment ready. No Settings instance yet; launch one with:");
     console.log("  npx tsx src/cli.ts settings-init");
     return;
   }
-  const { settings } = await createGiftCardContractFromEnv({ env: env.env, deployment });
+  const { ballast, settings } = await createBallastFromEnv({ env: env.env, deployment });
+  console.log(`Ballast script hash (position policy id): ${ballast.hash}`);
+  console.log(`Position address: ${ballast.address}`);
   try {
     const state = await settings.read();
     console.log(`Settings: pause_protocol = ${state.paused}`);
@@ -67,7 +75,7 @@ async function printStatus(): Promise<void> {
   }
 }
 
-function requireEnv(): GiftCardEnv {
+function requireEnv(): BallastEnv {
   if (!hasBundledBlueprint()) {
     throw new Error(
       "No blueprint bundled. Build on-chain first: " +
@@ -86,14 +94,14 @@ function requireEnv(): GiftCardEnv {
 
 async function connect() {
   const env = requireEnv();
-  const deployment = loadDeployment();
+  const deployment = loadDeployment(deploymentFile(env));
   if (deployment === null) {
     throw new Error(
-      `No Settings instance (${DEPLOYMENT_FILE} missing). Launch one first: ` +
+      `No Settings instance (${deploymentFile(env)} missing). Launch one first: ` +
         "npx tsx src/cli.ts settings-init",
     );
   }
-  return createGiftCardContractFromEnv({ env, deployment });
+  return createBallastFromEnv({ env, deployment });
 }
 
 async function settingsInit(applyDelay: number): Promise<void> {
@@ -117,11 +125,11 @@ async function settingsInit(applyDelay: number): Promise<void> {
   await built.submit();
   const { txHash } = built;
   await waitForTx(provider, txHash, address);
-  saveDeployment(deployment);
+  saveDeployment(deployment, deploymentFile(env));
 
   console.log("Settings launched with pause_protocol = false.");
   console.log(`  tx: ${txHash}`);
-  console.log(`  saved to ${DEPLOYMENT_FILE}; gift cards are bound to it.`);
+  console.log(`  saved to ${deploymentFile(env)}; the Ballast script is bound to it.`);
 }
 
 async function setPaused(paused: boolean): Promise<void> {
@@ -162,43 +170,149 @@ async function setPaused(paused: boolean): Promise<void> {
   console.log(`  tx: ${applyTx}`);
 }
 
-async function create(tokenName: string, lovelace: string): Promise<void> {
-  const { contract, wallet, provider } = await connect();
+const ada = (lovelace: bigint): string =>
+  (Number(lovelace) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-  const address = await wallet.getChangeAddress();
-  const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
+/** Reward ADA per ADA-day of deposit kept in the campaign. */
+const perAdaDay = (paid: bigint, deposit: bigint, keptMs: number): string =>
+  (Number(paid) / (Number(deposit) * (keptMs / 86_400_000))).toLocaleString("en-US", {
+    maximumFractionDigits: 0,
+  });
 
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
-  await built.sign(); // the wallet signs
-  await built.submit();
-  const { txHash } = built;
-  await waitForTx(provider, txHash, address);
-
-  console.log(`Gift card "${tokenName}" created.`);
-  console.log(`  tx: ${txHash}`);
-  console.log("Redeem it with:");
-  console.log(`  npx tsx src/cli.ts redeem ${txHash}`);
+function printReport(report: CampaignReport): void {
+  const seconds = (ms: number) => Math.round(ms / 1000);
+  const { paid, returned, deposit, reward } = report;
+  const stayed = report.end - report.start;
+  const left = report.leftAt - report.start;
+  const row = (label: string, plain: string, ballast: string) =>
+    console.log(`${label.padEnd(34)}${plain.padStart(12)}${ballast.padStart(12)}`);
+  console.log("");
+  console.log(
+    `Campaign: ${ada(reward)} ADA of reward per depositor over ${seconds(stayed)} s, ` +
+      `deposits of ${ada(deposit)} ADA. The leaver withdrew ${seconds(left)} s in.`,
+  );
+  row("", "plain lock", "Ballast");
+  row("paid to the stayer (ADA)", ada(paid.stayer.plain), ada(paid.stayer.ballast));
+  row("paid to the leaver (ADA)", ada(paid.leaver.plain), ada(paid.leaver.ballast));
+  row("left for the sponsor (ADA)", ada(returned.plain), ada(returned.ballast));
+  row("  of it, Ballast's 10% fee", "0", ada(report.fees.onReturn));
+  row("Ballast's 0.5% fee at funding", "0", ada(report.fees.funding));
+  row(
+    "stayer: reward per ADA-day kept",
+    perAdaDay(paid.stayer.plain, deposit, stayed),
+    perAdaDay(paid.stayer.ballast, deposit, stayed),
+  );
+  row(
+    "leaver: reward per ADA-day kept",
+    perAdaDay(paid.leaver.plain, deposit, left),
+    perAdaDay(paid.leaver.ballast, deposit, left),
+  );
+  console.log("");
+  console.log("Refused actions (the script that refused each):");
+  for (const [action, refusal] of Object.entries(report.refusals)) {
+    console.log(`  ${action.padEnd(24)}${refusal.purpose} ${refusal.script}`);
+  }
+  console.log("");
+  console.log(`Recovery transaction: ${report.recoveryTx}`);
 }
 
-async function redeem(createTxHash: string): Promise<void> {
-  const { contract, provider, wallet } = await connect();
+/**
+ * Play one campaign with four accounts of the wallet in MNEMONIC: the protocol
+ * operator, who owns Settings and receives the fees (account 0), the sponsor
+ * (1), a depositor who stays (2) and one who leaves at half time (3).
+ */
+async function replay(durationSeconds: number, graceSeconds: number): Promise<void> {
+  const env = requireEnv();
+  const { provider } = await createWalletFromEnv(env);
+  const network = await resolveNetwork(env, provider);
+  const actor = async (accountIndex: number): Promise<Actor> => {
+    const { wallet } = await createWalletFromEnv(env, accountIndex, provider);
+    return { wallet, address: await wallet.getChangeAddress() };
+  };
+  const operator = await actor(0);
+  const [sponsor, stayer, leaver] = [await actor(1), await actor(2), await actor(3)];
+  const deposit = 100n * ADA;
+  const reward = 1_000n * ADA;
 
-  const giftCardUtxo = await contract.getGiftCardUtxo(createTxHash);
-  if (giftCardUtxo === undefined) {
-    throw new Error(
-      `No gift-card UTxO (output with an inline datum) found in tx ${createTxHash}.`,
+  // Funds: the devnet faucet, or the operator's own ADA on a public network.
+  // The sponsor needs four rewards and the fees; a depositor needs two
+  // deposits (the leaver comes back once) and fees. Each also gets a small
+  // ADA-only UTxO for collateral.
+  const balance = async (address: string) =>
+    (await provider.fetchAddressUTxOs(address)).reduce(
+      (sum, utxo) =>
+        sum + BigInt(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? 0),
+      0n,
     );
+  for (const who of [sponsor, stayer, leaver]) {
+    const needs = who === sponsor ? 4n * reward + 100n * ADA : 2n * deposit + 30n * ADA;
+    if (await topupOnDevnet(provider, who.address, "10")) {
+      await topupOnDevnet(provider, who.address, "10000");
+    } else if ((await balance(who.address)) < needs) {
+      const built = await new TxBuilder({ network, provider }).build(
+        [
+          output({ address: who.address, value: { lovelace: 10n * ADA } }),
+          output({ address: who.address, value: { lovelace: needs } }),
+        ],
+        { payer: operator.wallet },
+      );
+      await built.sign();
+      await built.submit();
+      await waitForTx(provider, built.txHash, who.address);
+      console.log(`funded ${who.address.slice(0, 24)}…: ${built.txHash}`);
+    }
   }
 
-  const built = await contract.redeemGiftCard(giftCardUtxo);
-  await built.sign();
-  await built.submit();
-  const { txHash } = built;
-  await waitForTx(provider, txHash, await wallet.getChangeAddress());
+  // The Settings instance: the saved one if it is on chain, else a new one. A
+  // saved one that is missing means a reset devnet; anywhere else it is an error.
+  const file = deploymentFile(env);
+  let deployment = loadDeployment(file);
+  if (
+    deployment !== null &&
+    (await findSettingsUtxo(provider, settingsRefFor(deployment, env.networkId))) === undefined
+  ) {
+    if (env.provider.kind !== "yaci") {
+      throw new Error(`${file} names a Settings instance that is not on chain.`);
+    }
+    deployment = null;
+  }
+  if (deployment === null) {
+    await settingsInit(0);
+    deployment = loadDeployment(file)!;
+  }
+  const settings = new ProtocolSettings({ provider, wallet: operator.wallet, network, deployment });
+  const ballast = new Ballast({
+    provider,
+    network,
+    settings: settings.ref,
+    treasury: operatorAddress(deployment, env.networkId),
+  });
+  console.log(`Ballast script hash: ${ballast.hash}`);
+  console.log(`Position address:    ${ballast.address}`);
 
-  console.log("Gift card redeemed; assets released to your wallet.");
-  console.log(`  tx: ${txHash}`);
+  const report = await playCampaign({
+    provider,
+    ballast,
+    sponsor,
+    stayer,
+    leaver,
+    deposit,
+    reward,
+    durationMs: durationSeconds * 1000,
+    graceMs: graceSeconds * 1000,
+    // Public networks make a block about every 20 s: leave time for the locks
+    // to land before the campaign starts.
+    leadMs: env.provider.kind === "yaci" ? 5_000 : 60_000,
+    log: (line) => console.log(line),
+  });
+  printReport(report);
+
+  const saved = `replay.${file.slice("settings.".length)}`;
+  writeFileSync(
+    saved,
+    `${JSON.stringify(report, (_key, value) => (typeof value === "bigint" ? value.toString() : value), 2)}\n`,
+  );
+  console.log(`Saved to ${saved}.`);
 }
 
 async function main(): Promise<void> {
@@ -223,22 +337,17 @@ async function main(): Promise<void> {
     case "unpause":
       await setPaused(false);
       break;
-    case "create":
-      if (args.length < 2) {
-        throw new Error("usage: create <tokenName> <lovelace>");
+    case "replay": {
+      const [duration, grace] = [Number(args[0] ?? "120"), Number(args[1] ?? "60")];
+      if (!(duration >= 20 && duration % 2 === 0 && grace >= 10)) {
+        throw new Error("usage: replay [seconds, even, at least 20] [graceSeconds, at least 10]");
       }
-      await create(args[0]!, args[1]!);
+      await replay(duration, grace);
       break;
-    case "redeem":
-      if (args.length < 1) {
-        throw new Error("usage: redeem <createTxHash>");
-      }
-      await redeem(args[0]!);
-      break;
+    }
     default:
       throw new Error(
-        `Unknown command "${command}". ` +
-          "Use: status | settings-init | pause | unpause | create | redeem",
+        `Unknown command "${command}". Use: status | settings-init | pause | unpause | replay`,
       );
   }
 }

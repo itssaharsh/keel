@@ -9,8 +9,8 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 
-import { GiftCardContract } from "./contract.js";
-import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
+import { Ballast, chainTime } from "./contract.js";
+import { operatorAddress, ProtocolSettings, type SettingsDeployment } from "./settings.js";
 
 // Node-only helpers: reading configuration from the environment, persisting the
 // Settings deployment, and wiring up a provider + wallet. Importing this in a
@@ -32,15 +32,16 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //   • INDEXER_URL set → a local devnet is up (e.g. Yaci DevKit). Use a
 //     YaciProvider against its Blockfrost-compatible API; no API key is
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
-//   • INDEXER_URL absent → Demeter's Blockfrost-compatible API, which needs
-//     DEMETER_API_KEY.
+//   • INDEXER_URL absent → Blockfrost when BLOCKFROST_PROJECT_ID is set, else
+//     Demeter's Blockfrost-compatible API, which needs DEMETER_API_KEY.
 export type ChainProvider = BlockfrostProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
+  // `url`: a Blockfrost-compatible endpoint, or a Blockfrost project id.
   | { kind: "blockfrost"; url: string };
 
-export type GiftCardEnv = {
+export type BallastEnv = {
   network: Network;
   networkId: 0 | 1;
   provider: ProviderConfig;
@@ -48,7 +49,7 @@ export type GiftCardEnv = {
 };
 
 export type EnvResult =
-  | { ok: true; env: GiftCardEnv }
+  | { ok: true; env: BallastEnv }
   | { ok: false; missing: string[] };
 
 /**
@@ -58,8 +59,8 @@ export type EnvResult =
  * already set in `process.env`.
  *
  * Connecting to a local devnet (INDEXER_URL set): requires MNEMONIC.
- * Connecting to Demeter (INDEXER_URL absent): requires DEMETER_API_KEY and
- * MNEMONIC. CARDANO_NETWORK is optional (preview | preprod | mainnet;
+ * Connecting to a public network (INDEXER_URL absent): requires MNEMONIC and
+ * one of BLOCKFROST_PROJECT_ID or DEMETER_API_KEY. CARDANO_NETWORK is optional (preview | preprod | mainnet;
  * default preview).
  */
 export function loadEnv(
@@ -82,9 +83,16 @@ export function loadEnv(
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
+  } else if ((process.env.BLOCKFROST_PROJECT_ID ?? "").trim()) {
+    // A Blockfrost project id (not a URL) selects Blockfrost's own endpoint.
+    provider = { kind: "blockfrost", url: process.env.BLOCKFROST_PROJECT_ID!.trim() };
   } else {
     const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
+    if (!apiKey) {
+      missing.push(
+        "DEMETER_API_KEY or BLOCKFROST_PROJECT_ID (or start a local devnet: INDEXER_URL)",
+      );
+    }
     provider = {
       kind: "blockfrost",
       url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
@@ -114,7 +122,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
   }
-  // A URL (not a project id) selects Mesh's custom-endpoint mode.
+  // A URL selects Mesh's custom-endpoint mode; a project id, Blockfrost itself.
   return new BlockfrostProvider(config.url);
 }
 
@@ -126,7 +134,7 @@ export function createProvider(config: ProviderConfig): ChainProvider {
  * the latest block's time and slot.
  */
 export async function resolveNetwork(
-  env: GiftCardEnv,
+  env: BallastEnv,
   provider: ChainProvider,
 ): Promise<NetworkInput> {
   if (env.provider.kind !== "yaci") return env.network;
@@ -158,42 +166,43 @@ export async function resolveNetwork(
 }
 
 /**
- * Where the Settings deployment is persisted. It names public chain data (a
- * seed UTxO and a key hash), so committing it is safe; it is per network, and
- * a reset devnet needs a fresh `just settings-init`.
+ * Where a network's Settings deployment is persisted. It names public chain
+ * data (a seed UTxO and a key hash), so committing it is safe. A devnet's file
+ * is git-ignored: a reset devnet needs a fresh `just settings-init`.
  */
-export const DEPLOYMENT_FILE = "settings.json";
+export const deploymentFile = (env: BallastEnv): string =>
+  `settings.${env.provider.kind === "yaci" ? "devnet" : env.network}.json`;
 
-export function loadDeployment(path = DEPLOYMENT_FILE): SettingsDeployment | null {
+export function loadDeployment(path: string): SettingsDeployment | null {
   if (!existsSync(path)) return null;
   return JSON.parse(readFileSync(path, "utf-8")) as SettingsDeployment;
 }
 
-export function saveDeployment(
-  deployment: SettingsDeployment,
-  path = DEPLOYMENT_FILE,
-): void {
+export function saveDeployment(deployment: SettingsDeployment, path: string): void {
   writeFileSync(path, `${JSON.stringify(deployment, null, 2)}\n`);
 }
 
 /**
  * Wire up a provider (Yaci devnet or Demeter, per the environment) and a
  * mnemonic-backed MeshWallet. The wallet is initialized and ready to use.
+ * `accountIndex` picks another account of the same mnemonic; pass `provider`
+ * to share one between wallets.
  */
-export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
-  wallet: MeshWallet;
-  provider: ChainProvider;
-}> {
+export async function createWalletFromEnv(
+  env: BallastEnv,
+  accountIndex = 0,
+  provider: ChainProvider = createProvider(env.provider),
+): Promise<{ wallet: MeshWallet; provider: ChainProvider }> {
   // The wallet and the contracts share this one provider object on purpose:
   // MeshWallet reads its UTxOs through the provider's shared cache (kept for
   // 10 s), and a submit clears that cache, so the next build sees the UTxOs
   // the last one spent as gone.
-  const provider = createProvider(env.provider);
   const wallet = new MeshWallet({
     networkId: env.networkId,
     fetcher: provider,
     submitter: provider,
     key: { type: "mnemonic", words: env.mnemonic },
+    accountIndex,
   });
   await wallet.init();
   return { wallet, provider };
@@ -201,14 +210,14 @@ export async function createWalletFromEnv(env: GiftCardEnv): Promise<{
 
 /**
  * Wire up the provider, the wallet, the Settings instance in `deployment`, and
- * a GiftCardContract gated by it. Backend convenience; a frontend constructs
- * ProtocolSettings / GiftCardContract directly with its own wallet.
+ * the Ballast contract bound to it. Backend convenience; a frontend constructs
+ * ProtocolSettings / Ballast directly with its own wallet.
  */
-export async function createGiftCardContractFromEnv(options: {
-  env: GiftCardEnv;
+export async function createBallastFromEnv(options: {
+  env: BallastEnv;
   deployment: SettingsDeployment;
 }): Promise<{
-  contract: GiftCardContract;
+  ballast: Ballast;
   settings: ProtocolSettings;
   wallet: MeshWallet;
   provider: ChainProvider;
@@ -218,14 +227,14 @@ export async function createGiftCardContractFromEnv(options: {
   const network = await resolveNetwork(env, provider);
 
   const settings = new ProtocolSettings({ provider, wallet, network, deployment });
-  const contract = new GiftCardContract({
+  const ballast = new Ballast({
     provider,
     network,
-    wallet,
     settings: settings.ref,
+    treasury: operatorAddress(deployment, env.networkId),
   });
 
-  return { contract, settings, wallet, provider };
+  return { ballast, settings, wallet, provider };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

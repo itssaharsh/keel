@@ -33,6 +33,13 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# Play one reward campaign with real transactions (sponsor, a depositor who
+# stays, one who leaves at half time) and print what each was paid, what
+# returned to the sponsor and the recovery transaction. Devnet if one is up,
+# else CARDANO_NETWORK. See off-chain/.env.example.
+replay seconds="120" grace="60": build
+    @just -f off-chain/Justfile replay {{seconds}} {{grace}}
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
