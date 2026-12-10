@@ -20,7 +20,7 @@ Measured on the local devnet on 10 December 2026, in a campaign of 120 seconds; 
 
 ## Status of this commit
 
-Built and tested on the local devnet: the validator, the transaction builders, the campaign replay, and the tests below. Not built yet: the preprod deployment, the frontend (`just frontend`) and the pitch. This section goes when they land.
+Built and tested on the local devnet: the validator, the transaction builders, the campaign replay, and the tests below. Not built yet: the preprod deployment and the frontend (`just frontend`). The pitch, [`pitch/ballast.pdf`](pitch/ballast.pdf), is built on the devnet run above until the preprod run replaces it. This section goes when they land.
 
 ## Why this, why now
 
@@ -154,6 +154,7 @@ off-chain/    TypeScript (MeshJS): transaction builders, campaign replay, devnet
 devnet/       Yaci DevKit: the local chain the tests run on
 blueprint/    plutus.json, written by the on-chain build
 spec/         the protocol specification and threat model
+pitch/        ballast.pdf: who pays, how Ballast earns and when it covers its costs, why now
 RULES.md      the hackathon rules this entry is built to, quoted
 ```
 

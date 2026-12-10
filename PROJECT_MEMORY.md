@@ -58,8 +58,8 @@ Keys live in environment files outside the repository (`off-chain/.env.local` on
 
 ## Status
 
-10 Dec, 22:55 IST: the validator now enforces the return fee (see Decisions), with ten refused actions recorded on chain per campaign (paid by ten wallets made for each run) and a mutation check of the unit tests. An independent review of the earlier validator is done. Not built yet: preprod deployment, frontend (in progress), pitch PDF (drafted outside the repository). Build instance: running.
+10 Dec, 23:40 IST: the validator enforces the return fee (see Decisions), counted only at the treasury key's bare address. Ten refused actions are recorded on chain per campaign, each paid by a wallet made for the run. Two independent reviews are done and their findings fixed or stated in the spec. 67 Aiken checks, 32 off-chain tests (19 on the devnet), a 30-mutant check of the unit tests, a lockfile and a dependency audit. A first pitch PDF is in `pitch/`, built on the devnet run. Not built yet: preprod deployment, frontend (in progress, untracked in `frontend/`). Build instance: running.
 
-Next: preprod deployment once a provider key and faucet ADA are in place; the frontend (`frontend/`, Vite and React, provider key kept behind a local proxy); a second review of the return-fee rule.
+Next: preprod deployment once a provider key and faucet ADA are in place; the frontend (`frontend/`, Vite and React, provider key kept behind a local proxy) and the root `just frontend` target; the pitch rebuilt on the preprod run.
 
 Risks: a two-minute campaign on preprod depends on block times of about 20 s (the leaver's claim and withdrawal must both land before the end, and the recorded refusals of each phase before the UTxOs they name are spent); the contracts library is an unaudited preview, and its script-locker path is exercised here before its own end-to-end tests cover it; the funding fee is not enforced on-chain.

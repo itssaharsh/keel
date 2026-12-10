@@ -35,7 +35,8 @@ Times are IST (UTC+5:30).
 - [ ] refused actions recorded on preprod, with their links in the README
 - [ ] frontend: `just frontend` against preprod, wallet connect, plain lock and Ballast side by side, `.env.example`
 - [x] dependency audit (`npm audit --omit=dev`: two high findings, both inside MeshJS's own dependency chain, no fix available; stated in the README) and a lockfile for `off-chain/`
-- [ ] pitch PDF in `pitch/`
+- [x] pitch PDF in `pitch/` (first version, on the devnet run)
+- [ ] pitch PDF rebuilt on the preprod run
 
 ## Before every checkpoint
 
