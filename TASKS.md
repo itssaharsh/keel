@@ -6,20 +6,32 @@ Times are IST (UTC+5:30).
 
 - [ ] confirm you registered individually as a participant, on Luma and in the event Discord (kickoff session: "every member needs to be registered individually both in the Luma page and in Discord.")
 - [ ] fill in the kickoff form before Fri 11 Dec 05:29 IST: team name, every member's name and email, this repository's URL
-- [ ] create a free Demeter account, add a preprod key to the key file outside the repository
+- [ ] create a free Demeter account (or a Blockfrost preprod project) and put the key in the key file outside the repository
+- [ ] fund the operator's preprod address (account 0 of the deploy wallet) from the Cardano testnet faucet: about 5,000 test ADA for each `just replay`
 - [ ] set a browser wallet to preprod and fund it from the faucet
 
 ## Checkpoints
 
 - [ ] **Fri 11 Dec 05:29** kickoff form submitted (team name, name and email, this repository's URL)
-- [ ] **Fri 11 Dec 11:00** gate: the devnet test "claim refused after withdraw" is green, driven through the library's `claimParts` with our script as the lock's beneficiary
-- [ ] **Fri 11 Dec 22:00** if that test is still red: switch the claim condition to signatures on the same lock (fallback named Signoff)
+- [x] **Fri 11 Dec 11:00** gate: the devnet test "claim refused after withdraw" is green, driven through the library's `claimParts` with our script as the lock's beneficiary (green Thu 10 Dec 20:55; the Signoff fallback is not needed)
 - [ ] **Sat 12 Dec 04:30** validators complete and tested; deployed to preprod; addresses and policy IDs in the README
 - [ ] **Sat 12 Dec 22:00** feature freeze; README, threat model and replay command done; `just frontend` runs against preprod; pitch PDF drafted in `pitch/` (it must be in the final commit)
 - [ ] **Sun 13 Dec 15:00** fresh-clone `just build` and `just test` green; rules in RULES.md checked line by line against the final commit
 - [ ] **Sun 13 Dec 17:30** final form submitted with the final commit hash (hard deadline 23:30)
 - [ ] **Sun 13 Dec 17:30** pitch PDF in the final commit (who pays, how it earns and when it covers costs, why now)
 - [ ] **Tue 15 Dec 23:30** last moment a changed pitch PDF is accepted
+
+## Build order
+
+- [x] Ballast validator (position token, position, still-there check, stake registration) with unit tests
+- [x] transaction builders on the library's `lockParts`, `claimParts`, `cancelParts`; campaign runner; devnet tests of the refused actions and the amounts paid
+- [x] `just replay`: one campaign on the devnet, plain lock against Ballast
+- [x] protocol fees as outputs in `fund` and `recover`
+- [ ] preprod: Settings instance, stake registration, `just replay`; script address, policy id and transaction links in the README
+- [ ] refused actions recorded on preprod
+- [ ] frontend: `just frontend` against preprod, wallet connect, plain lock and Ballast side by side, `.env.example`
+- [ ] dependency audit and a review by someone who did not write the code
+- [ ] pitch PDF in `pitch/`
 
 ## Before every checkpoint
 

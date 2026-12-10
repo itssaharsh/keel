@@ -96,3 +96,63 @@ version = "v0.1.0"
 **Reproduce.** Generate a project as in item 1, then `grep CARDANO_NETWORK .env` and `npx cardano-init@0.6.1 --help`.
 
 **Suggestion.** A `--network` option on the one-shot command.
+
+## 6. A second devnet test file makes `just test` fail at the faucet
+
+**What happened.** With the scaffold's `contract.integration.test.ts` and one more integration test file, `just test` failed in the scaffold's own test:
+
+```
+× GiftCard + Settings on a Yaci devnet > redeems only while the protocol is not paused 213ms
+  → {"data":{"address":"addr_test1…","adaAmount":10,"status":false,"message":"Topup failed"}
+```
+
+and the devnet log shows the faucet's transaction refused: `All inputs are spent. Transaction has probably already been included`.
+
+**Cause.** Vitest runs test files in parallel workers. Both files fund fresh wallets from the Yaci faucet at the same moment, and the faucet builds two transactions from the same UTxO.
+
+**Reproduce.** Copy `off-chain/src/contract.integration.test.ts` to a second `*.integration.test.ts` file in the untouched scaffold and run `CARDANO_INIT_REQUIRE_DEVNET=1 just test`.
+
+**What we did.** `vitest run --no-file-parallelism` in `off-chain/package.json`. The template could ship that flag, or say in the test's header that the faucet serves one caller at a time.
+
+## 7. The devnet indexer reports every stake credential as registered
+
+**What happened.** A script used through withdraw-0 must have its stake credential registered once. To make that step repeatable we asked the provider whether it already is. On the devnet, `YaciProvider.fetchAccountInfo` answers `{"active": true}` for any reward address, including one made from a script hash of 28 zero bytes that was never registered. Yaci Store's `/accounts/{stake}` returns the same body for both.
+
+**Reproduce.** On a running devnet:
+
+```sh
+curl http://localhost:8080/api/v1/accounts/stake_test17qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy9fs5p
+# {"stake_address":"stake_test17qqq…","controlled_amount":0,"withdrawable_amount":0,"pool_id":null}
+```
+
+**What we did.** We submit the registration and treat the node's `StakeKeyRegisteredDELEG` as "already done" (`Ballast.alreadyRegistered`). The node's reason is only in `error.cause` (see item 9).
+
+## 8. `registerWithdrawalScript` is exported from the smart wallet module only
+
+**What happened.** A vesting lock with a script beneficiary cannot be claimed until that script's stake credential is registered. The vesting docs and `claimParts` do not mention it. The helper that does it, `registerWithdrawalScript` in `withdraw_zero.ts`, reaches the package root only through `smart_wallet/index.ts`; the library's own vesting e2e test uses a different, unexported helper (`registerStakeCredential` in `e2e/src/devnet.ts`, the legacy certificate).
+
+**Suggestion.** Export `withdraw_zero.ts` from the root on its own, and link it from `claimParts`' `authorizer` documentation: "the authorizer's stake credential must be registered first".
+
+## 9. A transaction the node refuses says why only in `error.cause`
+
+**What happened.** `built.submit()` on a transaction the node rejects throws `TxPlanError` with code `REJECTED` and a fixed message ("the ledger refused the transaction, and no delivery of it by this object may have gone through…"). The node's reason (`BadInputsUTxO`, `StakeKeyRegisteredDELEG`, …) is inside `error.cause`, as JSON within a JSON string, three levels deep.
+
+**Suggestion.** Put the first ledger error in the message.
+
+## 10. Two `claimParts` in one transaction do not compose
+
+**What happened.** Claiming two vesting locks in one transaction by concatenating two `claimParts(...)` fails before evaluation:
+
+```
+TxBuildError: validity: a transaction holds a single validity interval
+```
+
+Each call adds its own `validity({ from })`, even when both are the same. (A script beneficiary also needs `authorizer: { manual: true }` on the second call, or its withdrawal is added twice.)
+
+**What we did.** Filtered the `validity` part out of the second call (`off-chain/src/campaign.ts`, the "two locks, one position" attempt). A `claimManyParts`, or leaving the validity part to the caller, would make batching possible; the on-chain validator already supports it.
+
+## 11. One `settings.json` for every network
+
+**What happened.** The scaffold saves the Settings deployment to `off-chain/settings.json` whatever the network. A devnet run overwrites the deployment of a public network, and a reset devnet leaves a file that points at nothing ("Settings UTxO not found").
+
+**What we did.** One file per network (`settings.<network>.json`, the devnet's git-ignored), in `deploymentFile` of `off-chain/src/node.ts`.

@@ -25,6 +25,14 @@ Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted
 - 10 Dec: scope cut from day one. One validator (position, position token, still-there check); the sponsor's key creates the locks (no pool handler); each lock is tied to its position by a bundle entry with total 0; leaving is claim, then withdraw; recovery time is the campaign end plus a stated grace period.
 - 10 Dec: fee model for the pitch is 0.5% when a campaign is funded plus 10% of the reward ADA that comes back to the sponsor.
 - 10 Dec: if the still-there check is not green on the devnet by Fri 11 Dec 22:00 IST, the claim condition becomes signatures on the same lock (fallback named Signoff).
+- 10 Dec: one script hash serves four purposes (mint, spend, withdraw, publish). The reward lock is the library's linear vesting UTxO, unmodified: beneficiary is the Ballast script, locker is the sponsor's key, and a bundle entry with total 0 under the Ballast policy names the position.
+- 10 Dec: a position's deposit is whatever the position UTxO holds beside its token: ADA, or other assets such as a pool's LP tokens. The validator does not value it. The replay deposits ADA.
+- 10 Dec: unclaimed rewards at recovery follow the library's rule. After `end + grace` the sponsor's Cancel takes whatever the lock holds, vested or not; until the sponsor recovers, a claim still works.
+- 10 Dec: the Settings `pause_protocol` flag stops new deposits only. Withdrawals and claims never read it.
+- 10 Dec: fees are outputs the builders add (0.5% of the reward tied to positions in `fund`, 10% of the recovered ADA in `recover`), paid to the operator's address, which is the key that owns the Settings instance. The validator does not enforce them; the README and spec say so.
+- 10 Dec: `just replay` uses four accounts of one mnemonic: operator (0), sponsor (1), stayer (2), leaver (3). The leaver claims the Ballast lock at half time, withdraws, and claims the plain lock after the end.
+- 10 Dec: the Settings deployment is saved per network (`off-chain/settings.<network>.json`); the devnet's file is git-ignored, the preprod one is committed.
+- 10 Dec: the off-chain side accepts `DEMETER_API_KEY` or `BLOCKFROST_PROJECT_ID`.
 - 10 Dec: the preprod provider is Demeter (operated by TxPipe; its free tier serves a Blockfrost-compatible API, Ogmios and Kupo on preprod at 5 requests a second, no card needed). The frontend also accepts a Blockfrost key.
 
 ## Resource inventory
@@ -36,15 +44,16 @@ Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted
 | AWS | key pair `devex`, security group `devex-ssh` (SSH from one address) | free | deleted at teardown | access to the instance |
 | GitHub | this public repository | free | none | judged repository |
 | Demeter | preprod Blockfrost-compatible endpoint (`DEMETER_API_KEY`) | free tier, 5 requests a second | account not created yet; free tier needs enrolment to run past 30 days | chosen preprod provider |
-| Blockfrost | preprod project (`BLOCKFROST_PREPROD_KEY`) | free plan | not set up yet | second provider for the frontend |
-| Cardano preprod | deploy wallet, test ADA from the faucet | test ADA only | none | deploys and demo transactions |
+| Blockfrost | preprod project (`BLOCKFROST_PROJECT_ID`) | free plan | not set up yet | second provider for the frontend |
+| Cardano preprod | deploy wallet (throwaway seed in `~/keys/preprod.env` on the build instance, mode 600; account 0 is the operator), test ADA from the faucet | not funded yet; test ADA only | none | deploys and demo transactions |
+| Local devnet | throwaway seed in `off-chain/.env.local` on the build instance | faucet ADA, no value | gone when the devnet resets | tests and `just replay` |
 
 Keys live in environment files outside the repository (`off-chain/.env.local` on the build instance, which git ignores).
 
 ## Status
 
-10 Dec, 20:45 IST: product chosen (Ballast). Repository public since 13:59 UTC; first commit is the untouched `cardano-init` 0.6.1 project (`e6be441`), which passed `CARDANO_INIT_REQUIRE_DEVNET=1 just test` on the build instance (10 of 10 tests). No product code yet. Build instance: running.
+10 Dec, 21:40 IST: the gate is met. Ballast replaces the scaffold's gift card on-chain and off-chain; `just replay` plays a campaign on the devnet. Not built yet: preprod deployment, frontend, pitch PDF. Build instance: running.
 
-Next: the position validator and the devnet test "claim refused after withdraw" (gate Fri 11 Dec 11:00 IST).
+Next: README with the measured numbers; preprod deployment once a provider key and faucet ADA are in place; the frontend.
 
-Risks: the devnet's first start downloads a 200 MB node binary and can time out (see TOOLS-FEEDBACK.md); the contracts library is an unaudited preview; the scaffold's root `.env` selects `preview` and must select `preprod` before deployment.
+Risks: a two-minute campaign on preprod depends on block times of about 20 s (the leaver's claim and withdrawal must both land before the end); the contracts library is an unaudited preview; fees are not enforced on-chain.
