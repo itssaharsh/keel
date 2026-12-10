@@ -156,3 +156,39 @@ Each call adds its own `validity({ from })`, even when both are the same. (A scr
 **What happened.** The scaffold saves the Settings deployment to `off-chain/settings.json` whatever the network. A devnet run overwrites the deployment of a public network, and a reset devnet leaves a file that points at nothing ("Settings UTxO not found").
 
 **What we did.** One file per network (`settings.<network>.json`, the devnet's git-ignored), in `deploymentFile` of `off-chain/src/node.ts`.
+
+## 12. The devnet indexer describes a failed transaction as a valid one
+
+**What happened.** We put refused actions on chain as transactions marked as failing (README, "What it refuses"). The node takes them and keeps the collateral, but Yaci Store's `/txs/{hash}` says `"invalid": false` for them, and gives `"required_signers": null` although the transaction names one. The same body spells a field `netowrk_id`.
+
+**Reproduce.** Run `just replay` on a devnet, take one of the "recorded as failed transaction" hashes it prints, and:
+
+```sh
+curl -s http://localhost:8080/api/v1/txs/<hash>
+# … "total_output":0, "fees":728294, "total_collateral":728294, "required_signers":null, "netowrk_id":0, "invalid":false
+```
+
+**What we did.** On the devnet the test checks that the fee equals the total collateral and that the inputs the transaction names are still unspent. Blockfrost's `valid_contract` is the field we read on a public network.
+
+## 13. A wallet accepted as `payer` is not accepted as a signer
+
+**What happened.** `builder.build(parts, { payer })` takes a `TxWallet`. `built.sign({ signers })` takes a `Signer`, whose `signTx` is required, while `TxWallet`'s Mesh form has it optional. A function that receives a `TxWallet` and wants a second wallet to co-sign does not compile:
+
+```
+error TS2322: Type 'TxWallet | TxWallet[]' is not assignable to type 'Signer | readonly Signer[] | undefined'.
+  … Type 'undefined' is not assignable to type '(tx: string, partialSign?: boolean, returnFullTx?: boolean) => Promise<string>'.
+```
+
+**What we did.** Typed our actors' wallets as `TxWallet & Signer` (`off-chain/src/campaign.ts`).
+
+## 14. No supported way to build a transaction that a script refuses
+
+**What happened.** To record a refusal on chain, or to test what a failed script costs, a transaction must be built although its scripts fail. The builder always evaluates, and throws `EVALUATION_FAILED`. The way round is a custom `IEvaluator` that returns fixed budgets, which has to parse the transaction to list its redeemers; `deserializeTx` is not re-exported from `@meshsdk/core`, so `@meshsdk/core-cst` becomes a direct dependency. The validity flag is then flipped in the bytes (`…f5f6` to `…f4f6`) before `builder.fromCbor`.
+
+**Suggestion.** A build option that skips evaluation with stated budgets, and one that sets the validity flag, would turn about thirty lines (`unevaluated` and `tried` in `off-chain/src/campaign.ts`) into two.
+
+## 15. A devnet faucet top-up that never answers
+
+**What happened.** Once in about ten campaign runs, a call to `YaciProvider.addressTopup` did not return: five of six top-ups were logged by the devnet, the sixth request stayed open for over six minutes until we stopped the process. The devnet itself kept producing blocks.
+
+**What we did.** Reran. We now fund the eight payer accounts in one transaction from a funded wallet, not from the faucet, which also avoids item 6.
