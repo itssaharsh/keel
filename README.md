@@ -88,7 +88,7 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 
 **Each refusal is also left on chain.** A refused transaction normally leaves no trace, because the builder runs the scripts first and never submits. The campaign therefore builds each refused action a second time without running the scripts, marks it as failing and submits it, paid for by a throwaway account. A node accepts a transaction marked as failing only if one of its scripts really fails; it then keeps the sender's collateral and spends nothing else. So each of these transactions in a block is the chain's own record that the action was refused. `just replay` prints the ten hashes and saves them in `replay.<network>.json`; the devnet test "every refused action is on chain as a failed transaction that cost its collateral" checks them.
 
-`just test` runs 67 Aiken checks and 32 off-chain tests, 19 of them against a devnet it starts and stops itself.
+`just test` runs 67 Aiken checks, 32 off-chain tests (19 of them against a devnet it starts and stops itself) and 11 tests of the page.
 
 **The tests are themselves tested.** `just -f on-chain/Justfile mutants` removes or weakens one rule of the validator at a time, 30 times, and runs the Aiken checks against each copy. A copy that still passes every check would mean a rule nobody tests. All 30 are caught.
 
