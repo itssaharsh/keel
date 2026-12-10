@@ -28,7 +28,8 @@ Times are IST (UTC+5:30).
 - [x] `just replay`: one campaign on the devnet, plain lock against Ballast
 - [x] protocol fees as outputs in `fund` and `recover`
 - [ ] preprod: Settings instance, stake registration, `just replay`; script address, policy id and transaction links in the README
-- [ ] refused actions recorded on preprod
+- [x] each refused action also recorded on chain as a failed transaction (devnet; the replay and its test)
+- [ ] refused actions recorded on preprod, with their links in the README
 - [ ] frontend: `just frontend` against preprod, wallet connect, plain lock and Ballast side by side, `.env.example`
 - [ ] dependency audit and a review by someone who did not write the code
 - [ ] pitch PDF in `pitch/`

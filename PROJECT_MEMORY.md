@@ -52,8 +52,8 @@ Keys live in environment files outside the repository (`off-chain/.env.local` on
 
 ## Status
 
-10 Dec, 21:40 IST: the gate is met. Ballast replaces the scaffold's gift card on-chain and off-chain; `just replay` plays a campaign on the devnet. Not built yet: preprod deployment, frontend, pitch PDF. Build instance: running.
+10 Dec, 22:40 IST: the gate is met. Ballast replaces the scaffold's gift card on-chain and off-chain; `just replay` plays a campaign on the devnet and records each refused action on chain as a failed transaction (decision of 10 Dec: one throwaway payer account per refused action, accounts 4 to 11, so no actor's UTxOs change mid-campaign; the failed transactions are confirmed in a block before the UTxOs they name are spent). Not built yet: preprod deployment, frontend, pitch PDF. Build instance: running.
 
-Next: README with the measured numbers; preprod deployment once a provider key and faucet ADA are in place; the frontend.
+Next: preprod deployment once a provider key and faucet ADA are in place; the frontend (`frontend/`, Vite and React, provider key kept behind a local proxy).
 
-Risks: a two-minute campaign on preprod depends on block times of about 20 s (the leaver's claim and withdrawal must both land before the end); the contracts library is an unaudited preview; fees are not enforced on-chain.
+Risks: a two-minute campaign on preprod depends on block times of about 20 s (the leaver's claim and withdrawal must both land before the end, and the six recorded refusals of the first half before the half-time claim); the contracts library is an unaudited preview; fees are not enforced on-chain.

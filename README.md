@@ -81,7 +81,9 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 | Withdrawing someone else's deposit | Ballast, `spend` | withdrawal of someone else's deposit refused | `withdraw_refused_for_a_stranger` |
 | Taking the deposit but keeping the position token | Ballast, `spend` | taking the deposit while keeping the position token refused | `withdraw_refused_without_the_burn` |
 
-`just test` runs 35 Aiken checks and 24 off-chain tests, 14 of them against a devnet it starts and stops itself.
+**Each refusal is also left on chain.** A refused transaction normally leaves no trace, because the builder runs the scripts first and never submits. The campaign therefore builds each refused action a second time without running the scripts, marks it as failing and submits it, paid for by a throwaway account. A node accepts a transaction marked as failing only if one of its scripts really fails; it then keeps the sender's collateral and spends nothing else. So each of these transactions in a block is the chain's own record that the action was refused. `just replay` prints the eight hashes and saves them in `replay.<network>.json`; the devnet test "every refused action is on chain as a failed transaction that cost its collateral" checks them.
+
+`just test` runs 35 Aiken checks and 25 off-chain tests, 15 of them against a devnet it starts and stops itself.
 
 ## Rules Ballast chose
 

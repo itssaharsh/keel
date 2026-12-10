@@ -4,8 +4,15 @@ import { config as loadDotenv } from "dotenv";
 import { type BuiltTx, MeshWallet, type NetworkInput, YaciProvider } from "@meshsdk/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { type Actor, type CampaignReport, playCampaign, refused } from "./campaign.js";
-import { Ballast, chainTime, hasBundledBlueprint, paymentKeyHash } from "./contract.js";
+import {
+  type Actor,
+  type CampaignReport,
+  fundPayers,
+  playCampaign,
+  REFUSED_ACTIONS,
+  unevaluated,
+} from "./campaign.js";
+import { Ballast, chainTime, hasBundledBlueprint, paymentKeyHash, refused } from "./contract.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
 import { launchSettings, operatorAddress, ProtocolSettings } from "./settings.js";
 
@@ -57,8 +64,7 @@ const REWARD = 1_000n * ADA;
   let ballast: Ballast;
   let report: CampaignReport;
 
-  /** A fresh wallet funded by the faucet: one collateral UTxO, two to spend. */
-  async function fundedWallet(): Promise<Actor & { words: string[] }> {
+  async function newWallet(): Promise<Actor & { words: string[] }> {
     const brewed = MeshWallet.brew();
     const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
     const wallet = new MeshWallet({
@@ -68,7 +74,12 @@ const REWARD = 1_000n * ADA;
       key: { type: "mnemonic", words },
     });
     await wallet.init();
-    const address = await wallet.getChangeAddress();
+    return { wallet, address: await wallet.getChangeAddress(), words };
+  }
+
+  /** A fresh wallet funded by the faucet: one collateral UTxO, two to spend. */
+  async function fundedWallet(): Promise<Actor & { words: string[] }> {
+    const { wallet, address, words } = await newWallet();
     // Yaci's topup amount is in ADA, not lovelace.
     for (const ada of ["10", "10000", "10000"]) await provider.addressTopup(address, ada);
     for (let tries = 0; (await provider.fetchAddressUTxOs(address)).length < 3; tries++) {
@@ -85,14 +96,14 @@ const REWARD = 1_000n * ADA;
     return built.txHash;
   };
 
-  /** A Ballast instance bound to a new Settings instance owned by the operator. */
-  async function launch(paused: boolean): Promise<Ballast> {
+  /** What a Ballast instance bound to a new Settings instance of the operator's is built from. */
+  async function launch(paused: boolean) {
     const input = { provider, wallet: operator.wallet, network };
     const { built, deployment } = await launchSettings({ ...input, paused });
     await submit(built);
     const settings = new ProtocolSettings({ ...input, deployment });
     const treasury = operatorAddress(deployment, 0);
-    return new Ballast({ provider, network, settings: settings.ref, treasury });
+    return { provider, network, settings: settings.ref, treasury };
   }
 
   beforeAll(async () => {
@@ -111,7 +122,10 @@ const REWARD = 1_000n * ADA;
       },
       provider,
     );
-    ballast = await launch(false);
+    const launched = await launch(false);
+    ballast = new Ballast(launched);
+    const payers = await Promise.all(Array.from({ length: REFUSED_ACTIONS }, newWallet));
+    await submit(await fundPayers(ballast, operator, payers));
     // One minute of campaign, twenty seconds of grace.
     report = await playCampaign({
       provider,
@@ -124,6 +138,7 @@ const REWARD = 1_000n * ADA;
       durationMs: 60_000,
       graceMs: 20_000,
       leadMs: 5_000,
+      record: { ballast: new Ballast({ ...launched, evaluator: unevaluated }), payers },
       log: (line) => console.log(line),
     });
   }, 900_000);
@@ -133,39 +148,49 @@ const REWARD = 1_000n * ADA;
   // ---- The refused actions. Each was built against the live devnet during
   // the campaign and failed in the script named here.
 
+  it("every refused action is on chain as a failed transaction that cost its collateral", async () => {
+    const recorded = Object.values(report.refusals).map((refusal) => refusal.recordedTx);
+    expect(new Set(recorded).size).toBe(REFUSED_ACTIONS);
+    for (const hash of recorded) {
+      const tx = await provider.get(`txs/${hash}`);
+      expect(tx.fees).toBeGreaterThan(0);
+      expect(tx.fees).toBe(tx.total_collateral);
+    }
+  });
+
   it("claim refused after withdraw", () => {
-    expect(report.refusals.claimAfterWithdraw).toEqual(byBallast("withdrawal"));
+    expect(report.refusals.claimAfterWithdraw).toMatchObject(byBallast("withdrawal"));
   });
 
   it("claim on someone else's position refused without its owner's signature", () => {
-    expect(report.refusals.someoneElsesReward).toEqual(byBallast("withdrawal"));
+    expect(report.refusals.someoneElsesReward).toMatchObject(byBallast("withdrawal"));
   });
 
   it("one approval refused for two locks when only one position is shown", () => {
-    expect(report.refusals.twoLocksOnePosition).toEqual(byBallast("withdrawal"));
+    expect(report.refusals.twoLocksOnePosition).toMatchObject(byBallast("withdrawal"));
   });
 
   it("forging a second token for an open position refused", () => {
-    expect(report.refusals.forgedPosition).toEqual(byBallast("mint"));
+    expect(report.refusals.forgedPosition).toMatchObject(byBallast("mint"));
   });
 
   it("claim on an old lock refused with a new deposit", () => {
-    expect(report.refusals.newDepositOldLock).toEqual(byBallast("withdrawal"));
+    expect(report.refusals.newDepositOldLock).toMatchObject(byBallast("withdrawal"));
   });
 
   it("sponsor's recovery refused before the grace period ends, by the library", () => {
-    expect(report.refusals.earlyRecovery).toEqual({
+    expect(report.refusals.earlyRecovery).toMatchObject({
       purpose: "spend",
       script: ballast.vestingHash,
     });
   });
 
   it("withdrawal of someone else's deposit refused", () => {
-    expect(report.refusals.withdrawByNonOwner).toEqual(byBallast("spend"));
+    expect(report.refusals.withdrawByNonOwner).toMatchObject(byBallast("spend"));
   });
 
   it("taking the deposit while keeping the position token refused", () => {
-    expect(report.refusals.tokenKeptWithoutBurn).toEqual(byBallast("spend"));
+    expect(report.refusals.tokenKeptWithoutBurn).toMatchObject(byBallast("spend"));
   });
 
   // ---- What the campaign paid.
@@ -194,7 +219,7 @@ const REWARD = 1_000n * ADA;
   // ---- Outside the campaign.
 
   it("a paused protocol refuses new deposits", async () => {
-    const paused = await launch(true);
+    const paused = new Ballast(await launch(true));
     expect(
       await refused(async () => (await paused.open(stayer.wallet, DEPOSIT)).built),
     ).toEqual({ purpose: "mint", script: paused.hash });

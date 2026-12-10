@@ -1,8 +1,10 @@
 import {
   applyParamsToScript,
   type BuiltTx,
+  customNetwork,
   deserializeAddress,
   guard,
+  type IEvaluator,
   type IFetcher,
   type ISubmitter,
   mConStr0,
@@ -155,7 +157,70 @@ export type BallastInput = {
   settings: SettingsRef;
   /** The address the protocol fees are paid to. */
   treasury: string;
+  /**
+   * Computes the scripts' execution units in place of the builder's own
+   * evaluation. The campaign passes one that does not run the scripts, to put
+   * a refused action on chain as a failed transaction.
+   */
+  evaluator?: IEvaluator;
 };
+
+/**
+ * A local devnet as a network to build for. It restarts with a new genesis, so
+ * its slot clock is read from the indexer: slot length and epoch length from
+ * `/genesis` when it serves one (else 1 s slots), and the start from the latest
+ * block's time and slot.
+ */
+export async function devnetNetwork(provider: {
+  get(url: string): Promise<any>;
+}): Promise<NetworkInput> {
+  let slotLengthMs = 1000;
+  let epochLength = 432000;
+  let magic: number | undefined;
+  try {
+    const genesis = await provider.get("genesis");
+    if (Number(genesis?.slot_length) > 0) slotLengthMs = Number(genesis.slot_length) * 1000;
+    if (Number(genesis?.epoch_length) > 0) epochLength = Number(genesis.epoch_length);
+    if (Number.isSafeInteger(genesis?.network_magic)) magic = genesis.network_magic;
+  } catch {
+    // No genesis endpoint (Yaci Store): keep the devnet default of 1 s slots.
+  }
+  const block = await provider.get("blocks/latest");
+  const slot = Number(block?.slot);
+  const time = Number(block?.time);
+  if (!Number.isFinite(slot) || !Number.isFinite(time)) {
+    throw new Error("The devnet returned no latest block to derive its slot timing");
+  }
+  return customNetwork({
+    name: "devnet",
+    magic,
+    systemStart: time * 1000 - slot * slotLengthMs,
+    slotLengthMs,
+    epochLength,
+  });
+}
+
+/** Which script refused a transaction, and in which of its purposes. */
+export type Refusal = { purpose: string; script: string };
+
+/**
+ * Build a transaction that a script must refuse, and say which script did.
+ * Anything else (it builds, or fails for another reason) is an error.
+ */
+export async function refused(build: () => Promise<BuiltTx>): Promise<Refusal> {
+  try {
+    await build();
+  } catch (error) {
+    const { code, message = "" } = error as { code?: string; message?: string };
+    const script = /script: ([0-9a-f]{56})/.exec(message)?.[1];
+    if (code === "EVALUATION_FAILED" && script !== undefined) {
+      // The message starts with the failing part: `withdrawal: ...`, `spend "label": ...`.
+      return { purpose: message.split(/[ :]/)[0]!, script };
+    }
+    throw error;
+  }
+  throw new Error("a transaction that should have been refused was built");
+}
 
 /** One reward: `reward` lovelace vesting linearly from `start` to `end`. */
 export type RewardTerms = {
@@ -199,7 +264,11 @@ export class Ballast {
     this.provider = input.provider;
     this.settings = input.settings;
     this.treasury = input.treasury;
-    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+    this.builder = new TxBuilder({
+      network: input.network,
+      provider: input.provider,
+      ...(input.evaluator && { evaluator: input.evaluator }),
+    });
     const vesting = vestingScript();
     this.vestingHash = resolveScriptHash(vesting.code, vesting.version);
     const code = applyParamsToScript(findValidator(bundledBlueprint, "ballast.mint"), [
@@ -341,13 +410,14 @@ export class Ballast {
    * Claim what has vested by `validFrom` (default: the chain's time), through
    * the library's own `claimParts`. When the beneficiary is this script, the
    * claim is approved only if the transaction references the open position the
-   * lock names and is signed by that position's owner.
+   * lock names and is signed by that position's owner: the wallet, unless
+   * `owner` names another key that will sign.
    */
   claim = async (
     wallet: TxWallet,
     lock: UTxO,
     datum: VestingDatum,
-    options: { position?: UTxO; validFrom?: number } = {},
+    options: { position?: UTxO; validFrom?: number; owner?: string } = {},
   ): Promise<BuiltTx> => {
     const { changeAddress } = await this.builder.readPayer(wallet);
     return this.builder.build(
@@ -360,7 +430,7 @@ export class Ballast {
         }),
         options.position !== undefined &&
           referenceInput({ utxo: options.position, label: "position" }),
-        guard.pubKey({ keyHash: paymentKeyHash(changeAddress) }),
+        guard.pubKey({ keyHash: options.owner ?? paymentKeyHash(changeAddress) }),
       ],
       { payer: wallet },
     );

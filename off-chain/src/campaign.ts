@@ -1,15 +1,18 @@
 import {
   type BuiltTx,
   guard,
+  type IEvaluator,
   mConStr0,
   mint,
   output,
   referenceInput,
+  type Signer,
   spend,
   type TxWallet,
   type UTxO,
   validity,
 } from "@meshsdk/core";
+import { deserializeTx } from "@meshsdk/core-cst";
 import {
   cancelRedeemer,
   claimParts,
@@ -17,7 +20,14 @@ import {
   vestingScript,
 } from "@contracts-library/meshjs";
 
-import { Ballast, chainTime, findSettingsUtxo, paymentKeyHash } from "./contract.js";
+import {
+  Ballast,
+  chainTime,
+  findSettingsUtxo,
+  paymentKeyHash,
+  type Refusal,
+  refused,
+} from "./contract.js";
 import { type ChainProvider, waitForTx, waitUntil } from "./node.js";
 
 // One reward campaign, played end to end with real transactions: a sponsor, a
@@ -25,11 +35,12 @@ import { type ChainProvider, waitForTx, waitUntil } from "./node.js";
 // gets the same reward twice, once in a plain library vesting lock (paid to
 // their key) and once in a Ballast lock (tied to their position), so the two
 // can be compared on the same deposits and the same schedule. Along the way
-// the actors try the actions Ballast must refuse.
+// the actors try the actions Ballast must refuse, and can leave each one on
+// chain as a failed transaction.
 //
 // The devnet integration test and `just replay` both run this.
 
-export type Actor = { wallet: TxWallet; address: string };
+export type Actor = { wallet: TxWallet & Signer; address: string };
 
 export type CampaignInput = {
   provider: ChainProvider;
@@ -46,11 +57,52 @@ export type CampaignInput = {
   graceMs: number;
   /** How long after the locks are funded the campaign starts. */
   leadMs: number;
+  /**
+   * Also put every refused action on chain as a failed transaction. `ballast`
+   * is the same instance built with the `unevaluated` evaluator; each payer
+   * pays for one action and loses its collateral, so there is one per action.
+   */
+  record?: { ballast: Ballast; payers: Actor[] };
   log?: (line: string) => void;
 };
 
-/** Which script refused a transaction, and in which of its purposes. */
-export type Refusal = { purpose: string; script: string };
+/** A refusal, and the same transaction in a block, marked as failing (with `record`). */
+export type RecordedRefusal = Refusal & { recordedTx?: string };
+
+/** How many refused actions a campaign tries: `record` needs as many payers. */
+export const REFUSED_ACTIONS = 8;
+
+/**
+ * Give each payer two small UTxOs, one of them to lose as collateral, in one
+ * transaction from `funder`.
+ */
+export async function fundPayers(ballast: Ballast, funder: Actor, payers: Actor[]): Promise<BuiltTx> {
+  const lovelace = 10_000_000n;
+  return ballast.builder.build(
+    payers.flatMap(({ address }) => [
+      output({ address, value: { lovelace } }),
+      output({ address, value: { lovelace } }),
+    ]),
+    { payer: funder.wallet },
+  );
+}
+
+type RedeemerTag = "SPEND" | "MINT" | "CERT" | "REWARD" | "VOTE" | "PROPOSE";
+const REDEEMER_TAGS: readonly RedeemerTag[] = ["SPEND", "MINT", "CERT", "REWARD", "VOTE", "PROPOSE"];
+
+/**
+ * An evaluator that does not run the scripts: every redeemer gets the same
+ * generous budget. A builder that uses it builds a transaction a script will
+ * refuse, which the strict builder never does.
+ */
+export const unevaluated: IEvaluator = {
+  evaluateTx: async (tx) =>
+    (deserializeTx(tx).witnessSet().redeemers()?.values() ?? []).map((redeemer) => ({
+      index: Number(redeemer.index()),
+      tag: REDEEMER_TAGS[redeemer.tag()]!,
+      budget: { mem: 2_000_000, steps: 1_000_000_000 },
+    })),
+};
 
 export type CampaignReport = {
   ballastHash: string;
@@ -67,14 +119,14 @@ export type CampaignReport = {
   transactions: { step: string; hash: string }[];
   /** The actions that were tried and refused. */
   refusals: {
-    claimAfterWithdraw: Refusal;
-    someoneElsesReward: Refusal;
-    twoLocksOnePosition: Refusal;
-    forgedPosition: Refusal;
-    newDepositOldLock: Refusal;
-    earlyRecovery: Refusal;
-    withdrawByNonOwner: Refusal;
-    tokenKeptWithoutBurn: Refusal;
+    claimAfterWithdraw: RecordedRefusal;
+    someoneElsesReward: RecordedRefusal;
+    twoLocksOnePosition: RecordedRefusal;
+    forgedPosition: RecordedRefusal;
+    newDepositOldLock: RecordedRefusal;
+    earlyRecovery: RecordedRefusal;
+    withdrawByNonOwner: RecordedRefusal;
+    tokenKeptWithoutBurn: RecordedRefusal;
   };
   /** Reward lovelace each depositor received, per kind of lock. */
   paid: {
@@ -88,6 +140,9 @@ export type CampaignReport = {
   recoveryTx: string;
 };
 
+/** What a forger puts beside a forged token: the least an output can hold. */
+const FORGED_DEPOSIT = 2_000_000n;
+
 const lovelaceOf = (utxo: UTxO | undefined): bigint =>
   BigInt(utxo?.output.amount.find((asset) => asset.unit === "lovelace")?.quantity ?? 0);
 
@@ -99,25 +154,6 @@ async function found<T>(read: () => Promise<T | undefined>, what: string): Promi
     await new Promise((resolve) => setTimeout(resolve, 2000));
   }
   throw new Error(`${what} did not appear on chain in time`);
-}
-
-/**
- * Build a transaction that a script must refuse, and say which script did.
- * Anything else (it builds, or fails for another reason) is an error.
- */
-export async function refused(build: () => Promise<BuiltTx>): Promise<Refusal> {
-  try {
-    await build();
-  } catch (error) {
-    const { code, message = "" } = error as { code?: string; message?: string };
-    const script = /script: ([0-9a-f]{56})/.exec(message)?.[1];
-    if (code === "EVALUATION_FAILED" && script !== undefined) {
-      // The message starts with the failing part: `withdrawal: ...`, `spend "label": ...`.
-      return { purpose: message.split(/[ :]/)[0]!, script };
-    }
-    throw error;
-  }
-  throw new Error("a transaction that should have been refused was built");
 }
 
 export async function playCampaign(input: CampaignInput): Promise<CampaignReport> {
@@ -140,6 +176,49 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
     (await provider.fetchUTxOs(txHash))
       .filter((utxo) => utxo.output.address === ballast.treasury)
       .reduce((sum, utxo) => sum + lovelaceOf(utxo), 0n);
+
+  const payers = [...(input.record?.payers ?? [])];
+  const recorded: string[] = [];
+  /**
+   * Try an action that must be refused: `by` builds it and a script says no.
+   * With `record`, the same action is then built without running the scripts,
+   * marked as failing and submitted, paid for by a payer of its own. A node
+   * takes a transaction marked as failing only if one of its scripts does
+   * fail, and then keeps the payer's collateral and spends nothing else. The
+   * action carries the signature of `by`, unless a `stranger` can try it as
+   * well, in which case the payer is the one acting.
+   */
+  const tried = async (
+    by: Actor,
+    build: (ballast: Ballast, payer: Actor) => Promise<BuiltTx>,
+    stranger = false,
+  ): Promise<RecordedRefusal> => {
+    const refusal = await refused(() => build(ballast, by));
+    if (input.record === undefined) return refusal;
+    const payer = payers.pop();
+    if (payer === undefined) throw new Error("record needs one payer for each refused action");
+    const { tx } = await build(input.record.ballast, payer);
+    // The validity flag follows the witnesses, outside the signed body: true
+    // (f5), then no auxiliary data (f6).
+    if (!tx.endsWith("f5f6")) throw new Error("the transaction does not end in its validity flag");
+    const failing = await input.record.ballast.builder.fromCbor(`${tx.slice(0, -4)}f4f6`);
+    await failing.sign({ signers: stranger ? payer.wallet : [payer.wallet, by.wallet] });
+    await failing.submit();
+    recorded.push(failing.txHash);
+    log(`  refused, and recorded as failed transaction ${failing.txHash}`);
+    return { ...refusal, recordedTx: failing.txHash };
+  };
+  /** Wait until every recorded transaction so far is in a block: its inputs must still be there. */
+  const recordedLanded = async () => {
+    for (const hash of recorded.splice(0)) {
+      const info = await found(
+        () => provider.get(`txs/${hash}`).catch(() => undefined),
+        `the failed transaction ${hash}`,
+      );
+      // Blockfrost says which kind it is; the devnet's indexer does not.
+      if (info.valid_contract === true) throw new Error(`${hash} is on chain as a passing one`);
+    }
+  };
 
   // ---- Setup: the stake credential, two positions, four locks.
   await submit("register the stake credential", sponsor, await ballast.register(sponsor.wallet)).catch(
@@ -210,13 +289,16 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
   const now = await chainTime(provider);
   log("first half: trying the refused actions");
 
-  const someoneElsesReward = await refused(() =>
-    ballast.claim(leaver.wallet, locks.stayerBallast, datums.stayerBallast, {
-      position: stayerPosition.utxo,
-    }),
+  const someoneElsesReward = await tried(
+    leaver,
+    (ballast, payer) =>
+      ballast.claim(payer.wallet, locks.stayerBallast, datums.stayerBallast, {
+        position: stayerPosition.utxo,
+      }),
+    true,
   );
 
-  const twoLocksOnePosition = await refused(() =>
+  const twoLocksOnePosition = await tried(leaver, (ballast, payer) =>
     ballast.builder.build(
       [
         ...claimParts({
@@ -235,38 +317,42 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
         referenceInput({ utxo: leaverPosition.utxo }),
         guard.pubKey({ keyHash: keyOf(leaver) }),
       ],
-      { payer: leaver.wallet },
+      { payer: payer.wallet },
     ),
   );
 
-  const forgedPosition = await refused(async () => {
-    const settings = await found(
-      () => findSettingsUtxo(provider, ballast.settings),
-      "the Settings UTxO",
-    );
-    const seed = (await ballast.builder.readPayer(leaver.wallet)).utxos[0]!;
-    // A second token with the stayer's position name, minted from another seed.
-    return ballast.builder.build(
-      [
-        spend.pubKey({ utxo: seed }),
-        mint.plutus({
-          script: ballast.script,
-          redeemer: { data: mConStr0([mConStr0([seed.txHash, seed.outputIndex])]) },
-          assets: { [stayerPosition.name]: 1n },
-        }),
-        output({
-          address: ballast.address,
-          value: { lovelace: deposit, [ballast.hash + stayerPosition.name]: 1n },
-          datum: { type: "inline", data: mConStr0([keyOf(leaver)]) },
-        }),
-        referenceInput({ utxo: settings }),
-        guard.pubKey({ keyHash: keyOf(leaver) }),
-      ],
-      { payer: leaver.wallet },
-    );
-  });
+  const forgedPosition = await tried(
+    leaver,
+    async (ballast, payer) => {
+      const settings = await found(
+        () => findSettingsUtxo(provider, ballast.settings),
+        "the Settings UTxO",
+      );
+      const seed = (await ballast.builder.readPayer(payer.wallet)).utxos[0]!;
+      // A second token with the stayer's position name, minted from another seed.
+      return ballast.builder.build(
+        [
+          spend.pubKey({ utxo: seed }),
+          mint.plutus({
+            script: ballast.script,
+            redeemer: { data: mConStr0([mConStr0([seed.txHash, seed.outputIndex])]) },
+            assets: { [stayerPosition.name]: 1n },
+          }),
+          output({
+            address: ballast.address,
+            value: { lovelace: FORGED_DEPOSIT, [ballast.hash + stayerPosition.name]: 1n },
+            datum: { type: "inline", data: mConStr0([keyOf(payer)]) },
+          }),
+          referenceInput({ utxo: settings }),
+          guard.pubKey({ keyHash: keyOf(payer) }),
+        ],
+        { payer: payer.wallet },
+      );
+    },
+    true,
+  );
 
-  const earlyRecovery = await refused(() =>
+  const earlyRecovery = await tried(sponsor, (ballast, payer) =>
     // The library's Cancel, stated honestly as happening now.
     ballast.builder.build(
       [
@@ -278,15 +364,17 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
         guard.pubKey({ keyHash: keyOf(sponsor) }),
         validity({ from: now }),
       ],
-      { payer: sponsor.wallet },
+      { payer: payer.wallet },
     ),
   );
 
-  const withdrawByNonOwner = await refused(() =>
-    ballast.withdraw(leaver.wallet, stayerPosition.utxo),
+  const withdrawByNonOwner = await tried(
+    leaver,
+    (ballast, payer) => ballast.withdraw(payer.wallet, stayerPosition.utxo),
+    true,
   );
 
-  const tokenKeptWithoutBurn = await refused(() =>
+  const tokenKeptWithoutBurn = await tried(leaver, (ballast, payer) =>
     ballast.builder.build(
       [
         spend.plutus({
@@ -296,12 +384,13 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
         }),
         guard.pubKey({ keyHash: keyOf(leaver) }),
       ],
-      { payer: leaver.wallet },
+      { payer: payer.wallet },
     ),
   );
 
   // ---- Half time: the leaver takes what has vested and leaves.
   await waitUntil(provider, half);
+  await recordedLanded();
   const leaverBallastHalf = await claimed(
     "leaver claims the Ballast lock at half time",
     leaver,
@@ -323,13 +412,16 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
   );
   const leftAt = await chainTime(provider);
 
-  const claimAfterWithdraw = await refused(() =>
-    ballast.claim(leaver.wallet, leaverBallastRest, datums.leaverBallast),
+  const claimAfterWithdraw = await tried(leaver, (ballast, payer) =>
+    ballast.claim(payer.wallet, leaverBallastRest, datums.leaverBallast, {
+      owner: keyOf(leaver),
+    }),
   );
   const again = await open("leaver deposits again", leaver);
-  const newDepositOldLock = await refused(() =>
-    ballast.claim(leaver.wallet, leaverBallastRest, datums.leaverBallast, {
+  const newDepositOldLock = await tried(leaver, (ballast, payer) =>
+    ballast.claim(payer.wallet, leaverBallastRest, datums.leaverBallast, {
       position: again.utxo,
+      owner: keyOf(leaver),
     }),
   );
 
@@ -364,6 +456,7 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
   // ---- Recovery: after the grace period the sponsor takes back what the
   // leaver's Ballast lock still holds.
   await waitUntil(provider, end + input.graceMs + 2000);
+  await recordedLanded();
   const recoveryTx = await submit(
     "sponsor recovers the leaver's unvested reward",
     sponsor,

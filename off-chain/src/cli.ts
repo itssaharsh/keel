@@ -2,7 +2,14 @@ import { writeFileSync } from "node:fs";
 
 import { output, TxBuilder } from "@meshsdk/core";
 
-import { type Actor, type CampaignReport, playCampaign } from "./campaign.js";
+import {
+  type Actor,
+  type CampaignReport,
+  fundPayers,
+  playCampaign,
+  REFUSED_ACTIONS,
+  unevaluated,
+} from "./campaign.js";
 import { Ballast, findSettingsUtxo, hasBundledBlueprint } from "./contract.js";
 import {
   type BallastEnv,
@@ -208,9 +215,10 @@ function printReport(report: CampaignReport): void {
     perAdaDay(paid.leaver.ballast, deposit, left),
   );
   console.log("");
-  console.log("Refused actions (the script that refused each):");
+  console.log("Refused actions (the script that refused each, and the failed transaction on chain):");
   for (const [action, refusal] of Object.entries(report.refusals)) {
     console.log(`  ${action.padEnd(24)}${refusal.purpose} ${refusal.script}`);
+    console.log(`  ${"".padEnd(24)}${refusal.recordedTx}`);
   }
   console.log("");
   console.log(`Recovery transaction: ${report.recoveryTx}`);
@@ -281,14 +289,32 @@ async function replay(durationSeconds: number, graceSeconds: number): Promise<vo
     deployment = loadDeployment(file)!;
   }
   const settings = new ProtocolSettings({ provider, wallet: operator.wallet, network, deployment });
-  const ballast = new Ballast({
+  const ballastInput = {
     provider,
     network,
     settings: settings.ref,
     treasury: operatorAddress(deployment, env.networkId),
-  });
+  };
+  const ballast = new Ballast(ballastInput);
   console.log(`Ballast script hash: ${ballast.hash}`);
   console.log(`Position address:    ${ballast.address}`);
+
+  // Each refused action is also put on chain as a failed transaction, paid for
+  // by an account of its own (4 to 11), which the operator keeps funded.
+  const payers = await Promise.all(
+    Array.from({ length: REFUSED_ACTIONS }, (_, index) => actor(4 + index)),
+  );
+  const short: Actor[] = [];
+  for (const payer of payers) {
+    if ((await balance(payer.address)) < 15n * ADA) short.push(payer);
+  }
+  if (short.length > 0) {
+    const built = await fundPayers(ballast, operator, short);
+    await built.sign();
+    await built.submit();
+    await waitForTx(provider, built.txHash, short[0]!.address);
+    console.log(`funded ${short.length} payers of the recorded refusals: ${built.txHash}`);
+  }
 
   const report = await playCampaign({
     provider,
@@ -303,6 +329,7 @@ async function replay(durationSeconds: number, graceSeconds: number): Promise<vo
     // Public networks make a block about every 20 s: leave time for the locks
     // to land before the campaign starts.
     leadMs: env.provider.kind === "yaci" ? 5_000 : 60_000,
+    record: { ballast: new Ballast({ ...ballastInput, evaluator: unevaluated }), payers },
     log: (line) => console.log(line),
   });
   printReport(report);

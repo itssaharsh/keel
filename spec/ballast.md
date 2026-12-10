@@ -132,7 +132,10 @@ and it is gone.
 
 Each line names the tests that show it: Aiken unit tests in
 `on-chain/validators/ballast.ak`, and devnet tests with real transactions in
-`off-chain/src/contract.integration.test.ts`.
+`off-chain/src/contract.integration.test.ts`. The campaign also submits each
+refused transaction marked as failing (`record` in `off-chain/src/campaign.ts`):
+a node accepts it only if a script in it really fails, so its presence in a
+block records the refusal on chain.
 
 - **Reward after leaving.** A claim after the withdrawal has no position to
   reference. (B5; `claim_refused_after_withdrawing`; devnet "claim refused
