@@ -91,7 +91,7 @@ export function First({ run }: { run: RecordedRun | null }) {
         </header>
         <div className="head">
           <h1>
-            A depositor left at half time. How much of their{" "}
+            A depositor left early. How much of their{" "}
             {run && (
               <>
                 <em className="num">{ada(run.reward)}&nbsp;ADA</em>{" "}
@@ -355,7 +355,7 @@ function Campaign({ run }: { run: RecordedRun }) {
               jump(at.left);
             }}
           >
-            Leave at half time <span className="num">{seconds(at.left)} s</span>
+            Leave early <span className="num">{seconds(at.left)} s</span>
           </button>
           {refused && (
             <button

@@ -4,23 +4,28 @@
 
 A sponsor (an exchange, a lending market, a treasury programme) pays depositors to keep liquidity in place for the length of a campaign. Paid through an ordinary vesting lock, a reward keeps vesting after the deposit behind it is gone. Ballast ties each reward to its deposit: the reward vests only while the depositor's position is open, and the part a leaver did not earn goes back to the sponsor.
 
-One campaign, paid both ways with real transactions by `just replay`: 1,000 ADA of reward for each of two depositors of 100 ADA, and one of them leaves at half time.
+One campaign on Cardano preprod, paid both ways: 1,000 ADA of reward for each of two depositors of 100 ADA. One of them claims at half time and withdraws 386 seconds into the 600-second campaign.
 
 | | Plain vesting lock | Ballast |
 |---|---:|---:|
 | Paid to the depositor who stayed | 1,000 ADA | 1,000 ADA |
-| Paid to the depositor who left at half time | 1,000 ADA | 500 ADA |
-| **Left for the sponsor to take back** | **0 ADA** | **500 ADA** |
-| Reward per ADA-day kept, the one who stayed | 7,200 | 7,200 |
-| Reward per ADA-day kept, the one who left | 13,091 | 6,545 |
+| Paid to the depositor who left | 1,000 ADA | 500 ADA |
+| **Back to the sponsor**, after Ballast's 50 ADA return fee | **0 ADA** | **450 ADA** |
+| **Sponsor's cost per ADA-day of deposit kept**, fees included | **1,753 ADA** | **1,367 ADA, 22% less** |
 
-*Reward per ADA-day kept* is the reward a depositor received, divided by the deposit times the days it stayed. On the plain lock the depositor who left was paid nearly twice as much per day of liquidity as the one who stayed. On Ballast the two were paid at about the same rate.
+Cost per ADA-day kept is what the sponsor spent (rewards paid plus Ballast's fees) divided by each deposit times the days it stayed. A ten-minute campaign makes it large; read the columns against each other.
 
-Measured on the local devnet on 10 December 2026, in a campaign of 120 seconds; the leaver's claim took the half that had vested at 60 seconds, and their withdrawal landed 66 seconds in. A two-minute campaign makes the per-day figures large: read the columns against each other. `just replay` prints this table for your own run, with every transaction hash.
+Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/25b1c9aadd1fae025b3a7ee0402dad6a896576e6cf93e314269ec69fec04fefb), [withdrawal](https://preprod.cardanoscan.io/transaction/d8b11e6d226e352fa990499eac220d408b541edad2bc1b3b24b5b6c4a94d8660), the [claim Ballast refused](https://preprod.cardanoscan.io/transaction/8ee863b84c37a6217020dde81b99342d4fe7022909511f06a64ea829948db4a2) after it, and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/5a14e26767b6439ee193cfe9d8d62d8862136b12a4099beea3b95d2d1507a5ff). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). To play it again: `just replay 600 180` (see *Run it*).
 
-## Status of this commit
+## Deployed on preprod
 
-Built and tested on the local devnet: the validator, the transaction builders, the campaign replay, the page with its seven wallet steps, and the tests below. Not done yet: the preprod deployment. Until it is committed, `just frontend` with a preprod key says the contracts are not deployed there and keeps the wallet steps off, and the first screen has a recorded campaign only beside a devnet where `just replay` has run. The pitch, [`pitch/ballast.pdf`](pitch/ballast.pdf), is built on the devnet run above until the preprod run replaces it. This section goes when the deployment lands.
+| Script | Script hash (policy ID) | Address |
+|---|---|---|
+| Ballast: position token policy, positions, approval of every claim and recovery | `a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c` | `addr_test1wz5fshkc27h8089cun8gey5nfktrrpa2799au63yane7ghqzy0zej` |
+| Linear vesting (contracts-library, unmodified): the reward locks | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` |
+| Settings (contracts-library): the pause flag; token name `settings` | `9b43a8c1361b2a118158ae7e32d9e25185aa0e63413277936ed42725` | `addr_test1wzd582xpxcdj5yvptzh8uvkeufgct2swvdqnyaundm2zwfgcwkph2` |
+
+Settings was launched in [`cb2dd08d…0a10`](https://preprod.cardanoscan.io/transaction/cb2dd08dcf1edfe58f0fca8a4e8efdb17eceb3072f73061dd524dbdd80210a10) and Ballast's stake credential registered in [`40734370…53f7`](https://preprod.cardanoscan.io/transaction/4073437033a93f11bdfadd588527f3b332e4f1c2433fbb7ce201a3a0137c53f7). The deployment is [`off-chain/settings.preprod.json`](off-chain/settings.preprod.json); the Ballast script is derived from it.
 
 ## Why this, why now
 
@@ -121,6 +126,8 @@ just replay 60 20                                 # shorter: seconds of campaign
 ```
 
 The replay uses four accounts of that one wallet: the protocol operator (who owns the pause flag and whose key is the treasury), the sponsor and the two depositors. Ten wallets made for the run, each given 20 test ADA by the operator, pay the collateral of the recorded refusals; that ADA is not recovered. The operator can also run `just -f off-chain/Justfile pause` and `unpause`.
+
+On preprod, with no devnet up: put a provider key and a throwaway `MNEMONIC` in `off-chain/.env.local`, send about 5,000 test ADA from the [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) to account 0 of that wallet, and run `just replay 600 180`. It uses the committed Settings instance and the deployed Ballast script, and takes about 20 minutes at preprod's block times.
 
 The page, against preprod:
 

@@ -57,3 +57,6 @@ storage_state*.json
 /.prod-build/
 /PROMPTS.md
 /docs/memory/
+
+# Claude Code: local hook settings stay on this machine
+.claude/settings.local.json

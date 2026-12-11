@@ -214,6 +214,17 @@ function printReport(report: CampaignReport): void {
     perAdaDay(paid.leaver.plain, deposit, left),
     perAdaDay(paid.leaver.ballast, deposit, left),
   );
+  // What the sponsor spent (rewards paid, plus Ballast's fees) per ADA-day either deposit stayed.
+  const cost = {
+    plain: paid.stayer.plain + paid.leaver.plain,
+    ballast: paid.stayer.ballast + paid.leaver.ballast + report.fees.funding + report.fees.onReturn,
+  };
+  row("sponsor: spent per ADA-day kept", perAdaDay(cost.plain, deposit, stayed + left), perAdaDay(cost.ballast, deposit, stayed + left));
+  console.log("");
+  console.log(
+    `Ballast cost the sponsor ${(100 - (Number(cost.ballast) / Number(cost.plain)) * 100).toFixed(0)}% less ` +
+      "per ADA-day of deposit kept, fees included.",
+  );
   console.log("");
   console.log("Refused actions (the script that refused each, and the failed transaction on chain):");
   for (const [action, refusal] of Object.entries(report.refusals)) {
@@ -387,5 +398,8 @@ async function main(): Promise<void> {
 
 main().catch((err) => {
   console.error(err instanceof Error ? err.message : err);
+  // The node's reason for a refusal (BadInputsUTxO, …) is only in the cause chain.
+  for (let c = err?.cause; c; c = c?.cause)
+    console.error("cause:", c instanceof Error ? c.message : typeof c === "string" ? c : JSON.stringify(c));
   process.exit(1);
 });

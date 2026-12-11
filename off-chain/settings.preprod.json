@@ -1,0 +1,8 @@
+{
+  "seedUtxo": {
+    "txHash": "7c283248c29f93afbc35a9fa9680cc04475ac48119f8f4ecdf5537a9b9296719",
+    "outputIndex": 2
+  },
+  "authKeyHash": "d6f8fd03d7b7df8dbf9d4cce9358503c4ef9dd48020210d79f9051bf",
+  "applyDelay": 0
+}
