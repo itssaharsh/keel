@@ -44,8 +44,8 @@ export const LIVE = {
   campaignMs: 180_000,
   leadMs: 60_000,
   graceMs: 60_000,
-  /** Kept aside for network fees and collateral over the seven steps. */
-  spare: 9_000_000n,
+  /** Kept aside for Ballast's claim fee, network fees and collateral over the seven steps. */
+  spare: 10_000_000n,
 } as const;
 
 /** How long the page looks for a submitted transaction before it says so. */

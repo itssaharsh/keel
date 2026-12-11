@@ -14,7 +14,7 @@ Times are IST (UTC+5:30).
 
 - [x] **Fri 11 Dec 05:29** kickoff form submitted (team name, name and email, this repository's URL)
 - [x] **Fri 11 Dec 11:00** gate: the devnet test "claim refused after withdraw" is green, driven through the library's `claimParts` with our script as the lock's beneficiary (green Thu 10 Dec 20:55; the Signoff fallback is not needed)
-- [ ] **Sat 12 Dec 04:30** validators complete and tested; deployed to preprod; addresses and policy IDs in the README
+- [x] **Sat 12 Dec 04:30** validators complete and tested; deployed to preprod; addresses and policy IDs in the README (11 Dec; redeployed with the claim fee, see below)
 - [ ] **Sat 12 Dec 13:00** findings and feature freeze (moved from 22:00 on 11 Dec, B8; after it, submission work only); README, threat model and replay command done; `just frontend` runs against preprod; pitch PDF drafted in `pitch/` (it must be in the final commit)
 - [ ] **Sun 13 Dec 15:00** fresh-clone `just build` and `just test` green; rules in RULES.md checked line by line against the final commit
 - [ ] **Sun 13 Dec 17:30** final form submitted with the final commit hash (hard deadline 23:30)
@@ -30,17 +30,21 @@ Times are IST (UTC+5:30).
 - [x] the return fee enforced by the validator: Ballast is the lock's locker, and a recovery needs the sponsor's signature and a tenth to the treasury key
 - [x] independent review of the validator, by an AI reviewer with a fresh context (no way to take or freeze funds found); its test gaps closed, and a mutation check added (`just -f on-chain/Justfile mutants`)
 - [x] second review of the same kind, of the return-fee rule (no way to take or freeze funds found; the fee output must now be the treasury key's bare address; the spec says the fee is the price of a recovery)
-- [ ] preprod: Settings instance, stake registration, `just replay`; script address, policy id and transaction links in the README
+- [x] preprod: Settings instance, stake registration, `just replay`; script address, policy id and transaction links in the README (11 Dec, `33b5f23`)
 - [x] each refused action also recorded on chain as a failed transaction (devnet; the replay and its test)
-- [ ] refused actions recorded on preprod, with their links in the README
+- [x] refused actions recorded on preprod, with their links in the README
 - [x] frontend: `just frontend`, plain lock and Ballast side by side, seven wallet steps, `.env.example` (run end to end on the devnet with a throwaway key)
 - [ ] frontend run against preprod with a browser wallet extension
 - [x] dependency audit (`npm audit --omit=dev`: two high findings, both inside MeshJS's own dependency chain, no fix available; stated in the README) and a lockfile for `off-chain/`
 - [x] pitch PDF in `pitch/` (first version, on the devnet run)
-- [ ] pitch PDF rebuilt on the preprod run
+- [x] pitch PDF rebuilt on the preprod run (11 Dec)
 
-- [ ] frozen baseline (B6): `frozen.py record` on the accepted Aiken and off-chain tests (67 + 32) from the preprod session's `just test`, then the Stop hook on
-- [ ] **Sat 12 Dec 04:30** judge panel round 1 on the packet updated with the preprod run
+- [x] frozen baseline (B6): `frozen.py record` on the accepted Aiken and off-chain tests (67 + 32) from the preprod session's `just test`, then the Stop hook on (11 Dec 16:07 UTC)
+- [x] claim fee (his yes, 11 Dec 23:30; redeployed and replayed on preprod 12 Dec 00:55, `9c1b285f…84e4`; only the frozen re-record by him is left): 0.5% of what a claim takes out of a Ballast lock, enforced in the validator with the return fee; funding fee removed. 79 Aiken checks, 32 off-chain green on the box, 39 mutants; spec B10; then he re-records the frozen baseline (79 + 32), preprod redeploy and `just replay 600 180`, README, page, pitch. Fallback: revert to `f52615b` if not green by Sat 10:30 IST
+- [x] **Sat 12 Dec 04:30** judge panel round 1 on the packet updated with the preprod run (shortlist 4/6; fixes: hosted wallet tab, enforced claim fee, README uniqueness claim)
+- [x] hosted page runs the wallet steps (Vercel, key server-side, `f52615b`)
+- [ ] his Eternl run of the seven steps on the hosted page, after the redeploy; tx ids in the README
+- [ ] panel round 2: the judges whose findings were fixed, plus the organiser
 
 ## Before every checkpoint
 

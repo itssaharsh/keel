@@ -10,7 +10,6 @@ const RECOVERY = START + LIVE.campaignMs + LIVE.graceMs;
 const facts = (over: Partial<Facts> = {}): Facts => ({
   time: START - 30_000,
   balance: 60n * ADA,
-  fundingFee: ADA,
   open: false,
   held: { ballast: null, plain: null },
   claimable: { ballast: 0n, plain: 0n },

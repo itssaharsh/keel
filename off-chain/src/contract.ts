@@ -26,6 +26,7 @@ import {
   lockParts,
   nftNameFromRef,
   registerWithdrawalScript,
+  requiredRemainder,
   sortVestingBundle,
   type VestingDatum,
   vestingScript,
@@ -138,15 +139,14 @@ export async function findSettingsUtxo(
 
 /**
  * Protocol fees, in basis points, paid to the treasury. The validator refuses
- * a recovery that does not pay the return fee. The funding fee is added by
- * `fund` and is not checked on chain (see spec/ballast.md).
+ * a claim or a recovery that does not pay its fee (reward_lock.ak).
  */
-export const FUNDING_FEE_BPS = 50n; // 0.5% of the reward locked through Ballast
+export const CLAIM_FEE_BPS = 50n; // 0.5% of the reward ADA a claim takes out
 export const RETURN_FEE_BPS = 1_000n; // 10% of the reward ADA a sponsor recovers
 // An output cannot hold less than the ledger's minimum (just under 1 ADA).
 const SMALLEST_FEE = 1_000_000n;
 const feeOf = (lovelace: bigint, bps: bigint): bigint => {
-  // Rounded up: the validator wants ten times the fee to cover what returns.
+  // Rounded up: the validator wants the fee to cover its share in full.
   const fee = (lovelace * bps + 9_999n) / 10_000n;
   return fee > SMALLEST_FEE ? fee : SMALLEST_FEE;
 };
@@ -261,7 +261,7 @@ export class Ballast {
   readonly vestingHash: string;
   /** The Settings instance this script is bound to. */
   readonly settings: SettingsRef;
-  /** Where `fund` and `recover` pay the protocol fees. */
+  /** Where `claim` and `recover` pay the protocol fees. */
   readonly treasury: string;
   /** Builds every Ballast transaction; public for callers composing their own. */
   readonly builder: TxBuilder;
@@ -393,14 +393,18 @@ export class Ballast {
     };
   }
 
-  /** The fee `fund` adds for these locks: a share of the ADA tied to positions. */
-  fundingFee = (...datums: VestingDatum[]): bigint => {
-    const tied = datums
-      .filter((datum) => datum.beneficiary.kind === "script" && datum.beneficiary.hash === this.hash)
-      .flatMap((datum) => datum.vesting)
-      .filter((asset) => asset.policyId === "")
-      .reduce((sum, asset) => sum + asset.total, 0n);
-    return tied === 0n ? 0n : feeOf(tied, FUNDING_FEE_BPS);
+  /**
+   * The fee `claim` adds on a lock Ballast holds: a share of the ADA the claim
+   * takes out at `validFrom`, which is the lock's ADA less the remainder the
+   * library sends back to it (none once everything has vested).
+   */
+  claimFee = (lock: UTxO, datum: VestingDatum, validFrom: number): bigint => {
+    if (!(datum.beneficiary.kind === "script" && datum.beneficiary.hash === this.hash)) return 0n;
+    const remainder = requiredRemainder(datum, validFrom);
+    const rest = remainder.find((asset) => asset.policyId === "")?.total ?? 0n;
+    const kept = remainder.length === 0 ? 0n : rest > LOCK_MIN_LOVELACE ? rest : LOCK_MIN_LOVELACE;
+    const out = lovelaceIn(lock) - kept;
+    return out > 0n ? feeOf(out, CLAIM_FEE_BPS) : 0n;
   };
 
   /** The fee `recover` adds: a share of the ADA the sponsor takes back. */
@@ -408,20 +412,13 @@ export class Ballast {
 
   /**
    * The sponsor locks rewards in the library's vesting contract, one lock per
-   * datum, all in one transaction, and pays the funding fee on the locks tied
-   * to positions.
+   * datum, all in one transaction.
    */
-  fund = (sponsor: TxWallet, ...datums: VestingDatum[]): Promise<BuiltTx> => {
-    const fee = this.fundingFee(...datums);
-    return this.builder.build(
-      [
-        ...datums.map((datum) => lockParts({ datum, minUtxoLovelace: LOCK_MIN_LOVELACE })),
-        fee > 0n &&
-          output({ address: this.treasury, value: { lovelace: fee }, label: "funding fee" }),
-      ],
+  fund = (sponsor: TxWallet, ...datums: VestingDatum[]): Promise<BuiltTx> =>
+    this.builder.build(
+      datums.map((datum) => lockParts({ datum, minUtxoLovelace: LOCK_MIN_LOVELACE })),
       { payer: sponsor },
     );
-  };
 
   /**
    * A vesting lock among a transaction's outputs: one `fund` created, or the
@@ -441,7 +438,7 @@ export class Ballast {
    * the library's own `claimParts`. When the beneficiary is this script, the
    * claim is approved only if the transaction references the open position the
    * lock names and is signed by that position's owner: the wallet, unless
-   * `owner` names another key that will sign.
+   * `owner` names another key that will sign. Such a claim pays the claim fee.
    */
   claim = async (
     wallet: TxWallet,
@@ -450,15 +447,19 @@ export class Ballast {
     options: { position?: UTxO; validFrom?: number; owner?: string } = {},
   ): Promise<BuiltTx> => {
     const { changeAddress } = await this.builder.readPayer(wallet);
+    const validFrom = options.validFrom ?? (await chainTime(this.provider));
+    const fee = this.claimFee(lock, datum, validFrom);
     return this.builder.build(
       [
         ...claimParts({
           vestingUtxo: lock,
           datum,
-          validFrom: options.validFrom ?? (await chainTime(this.provider)),
+          validFrom,
           authorizer: { scriptCbor: this.script.code },
           minUtxoLovelace: LOCK_MIN_LOVELACE,
         }),
+        fee > 0n &&
+          output({ address: this.treasury, value: { lovelace: fee }, label: "claim fee" }),
         options.position !== undefined &&
           referenceInput({ utxo: options.position, label: "position" }),
         guard.pubKey({ keyHash: options.owner ?? paymentKeyHash(changeAddress) }),

@@ -15,7 +15,7 @@ const run = {
   reward: String(1_000 * ADA),
   paid: { leaver: { plain: String(1_000 * ADA), ballast: String(500 * ADA) } },
   returned: { plain: "0", ballast: String(500 * ADA) },
-  fees: { funding: String(10 * ADA), onReturn: String(50 * ADA) },
+  fees: { onClaim: String(7.5 * ADA), onReturn: String(50 * ADA) },
   recoveryTx: "r",
   transactions: [
     { step: "leaver deposits", hash: "a" },

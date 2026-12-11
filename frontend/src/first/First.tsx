@@ -544,8 +544,8 @@ function Strip({ run }: { run: RecordedRun }) {
     </td>
   );
   const title = `Measured run: ${seconds(at.end)} s, two depositors, ${ada(deposit)} ADA each`;
-  // The sponsor locked one reward through Ballast for each depositor.
-  const locked = Number(run.reward) * Object.keys(paid).length;
+  // What the depositors' Ballast claims took out of their locks.
+  const claimedBallast = Object.values(paid).reduce((sum, p) => sum + Number(p.ballast), 0);
   const share = (part: string, whole: string | number) =>
     (Number(part) / Number(whole)).toLocaleString("en-US", {
       style: "percent",
@@ -606,9 +606,8 @@ function Strip({ run }: { run: RecordedRun }) {
       <p className="fees">
         Ballast's fees in this run: {ada(fees.onReturn)} ADA, the{" "}
         {share(fees.onReturn, returned.ballast)} return fee on the {ada(returned.ballast)} ADA taken
-        back, enforced on chain; and {ada(fees.funding)} ADA from the sponsor at funding,{" "}
-        {share(fees.funding, locked)} of the {ada(locked)} ADA locked through Ballast, added by the
-        transaction builder.
+        back; and {ada(fees.onClaim)} ADA, the {share(fees.onClaim, claimedBallast)} claim fee on
+        the {ada(claimedBallast)} ADA paid out through Ballast. Both are enforced on chain.
       </p>
     </div>
   );

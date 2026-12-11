@@ -49,7 +49,7 @@ const FORCED: Record<string, Failure> = {
 /** Each transaction as the ledger names it. */
 const SENT: Record<Sent, string> = {
   deposit: `Deposit of ${ada(LIVE.deposit)} ADA into your position`,
-  fund: `Two locks of ${ada(LIVE.reward)} ADA funded, and Ballast's fee`,
+  fund: `Two locks of ${ada(LIVE.reward)} ADA funded`,
   claimBallast: "Claim from your Ballast lock",
   claimPlain: "Claim from your plain lock",
   leave: "Deposit withdrawn, position token burnt",
@@ -507,9 +507,9 @@ export function Live() {
                       <p className="reason">
                         <b>Not enough ADA yet.</b> This wallet holds {ada(facts!.balance)} ADA. The
                         seven steps need {ada(view.needed)} ADA in it: {ada(LIVE.deposit)} ADA of
-                        deposit, {ada(2n * LIVE.reward)} ADA of reward, {ada(facts!.fundingFee)}{" "}
-                        ADA of Ballast fee, and {ada(LIVE.spare)} ADA to spare for network fees and
-                        collateral. All but the fees comes back.
+                        deposit, {ada(2n * LIVE.reward)} ADA of reward, and {ada(LIVE.spare)} ADA to spare for
+                        Ballast's claim fee, network fees and collateral. All but the fees comes
+                        back.
                       </p>
                     )}
                     <div className="acts">
@@ -551,8 +551,7 @@ export function Live() {
                     {view?.live === 3 && (
                       <>
                         <p>
-                          Costs {ada(2n * LIVE.reward)} ADA of reward, {ada(facts!.fundingFee)} ADA
-                          Ballast fee and the network fee.
+                          Costs {ada(2n * LIVE.reward)} ADA of reward and the network fee.
                         </p>
                         <div className="acts">
                           {button("fund", "Fund both locks", true, () =>
@@ -580,7 +579,7 @@ export function Live() {
                         <>
                           Vested and not yet claimed: <b>{ada(facts!.claimable.ballast)} ADA</b> in
                           your Ballast lock, <b>{ada(facts!.claimable.plain)} ADA</b> in your plain
-                          lock.
+                          lock. A Ballast claim pays 0.5% of it, at least 1 ADA, to Ballast.
                         </>
                       )}
                     </p>

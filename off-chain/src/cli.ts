@@ -203,7 +203,7 @@ function printReport(report: CampaignReport): void {
   row("paid to the leaver (ADA)", ada(paid.leaver.plain), ada(paid.leaver.ballast));
   row("left for the sponsor (ADA)", ada(returned.plain), ada(returned.ballast));
   row("  of it, Ballast's 10% fee", "0", ada(report.fees.onReturn));
-  row("Ballast's 0.5% fee at funding", "0", ada(report.fees.funding));
+  row("  Ballast's 0.5% fee, out of claims", "0", ada(report.fees.onClaim));
   row(
     "stayer: reward per ADA-day kept",
     perAdaDay(paid.stayer.plain, deposit, stayed),
@@ -214,10 +214,11 @@ function printReport(report: CampaignReport): void {
     perAdaDay(paid.leaver.plain, deposit, left),
     perAdaDay(paid.leaver.ballast, deposit, left),
   );
-  // What the sponsor spent (rewards paid, plus Ballast's fees) per ADA-day either deposit stayed.
+  // What the sponsor spent (rewards paid, which include the claim fees, plus the return fee)
+  // per ADA-day either deposit stayed.
   const cost = {
     plain: paid.stayer.plain + paid.leaver.plain,
-    ballast: paid.stayer.ballast + paid.leaver.ballast + report.fees.funding + report.fees.onReturn,
+    ballast: paid.stayer.ballast + paid.leaver.ballast + report.fees.onReturn,
   };
   row("sponsor: spent per ADA-day kept", perAdaDay(cost.plain, deposit, stayed + left), perAdaDay(cost.ballast, deposit, stayed + left));
   console.log("");

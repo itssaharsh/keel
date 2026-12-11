@@ -10,8 +10,8 @@
 ////   both this script. The library's `Claim` needs this withdrawal, and it is
 ////   approved only while the position the lock names is open (the still-there
 ////   check). The library's `Cancel` needs it too, and it is approved only for
-////   the sponsor the lock names, with a tenth of the ada that comes back paid
-////   to the treasury.
+////   the sponsor the lock names. Either way the treasury is paid: a tenth of
+////   the ada that comes back, and a two-hundredth of what claims take out.
 //// - `publish`: registers the script's stake credential so the withdrawal is
 ////   legal, using the library's withdraw-0 policy.
 ////
@@ -51,7 +51,7 @@ use protocol_settings
 
 /// `vesting_hash` is the script hash of the library's linear vesting
 /// validator, whose locks this script is the beneficiary and the locker of.
-/// `treasury` is the key the return fee is paid to. The settings parameters
+/// `treasury` is the key both fees are paid to. The settings parameters
 /// name the Settings NFT whose `pause_protocol` flag gates `Open`.
 validator ballast(
   vesting_hash: ScriptHash,
@@ -424,11 +424,13 @@ fn run_approval(tx: Transaction) -> Bool {
 
 // ---- withdraw, a lock spent with Claim: the still-there check
 
+/// The owner claims a whole 1,000 ADA lock and pays the treasury 5 ADA.
 fn claim_tx() -> Transaction {
   Transaction {
     ..placeholder,
     inputs: [wallet_input(0), reward_lock(10, 0)],
     reference_inputs: [position_input(5, 0, owner)],
+    outputs: [fee_output(5_000_000)],
     redeemers: [spent_with(10, Claim)],
     extra_signatories: [owner],
   }
@@ -523,6 +525,7 @@ test claim_refused_when_a_second_lock_is_not_covered() fail {
       ..claim_tx(),
       inputs: [reward_lock(10, 0), reward_lock(11, 1)],
       redeemers: [spent_with(10, Claim), spent_with(11, Claim)],
+      outputs: [fee_output(10_000_000)],
     },
   )
 }
@@ -535,6 +538,7 @@ fn two_claims_tx() -> Transaction {
       position_input(5, 0, owner),
       position_input(6, 1, stranger),
     ],
+    outputs: [fee_output(10_000_000)],
     redeemers: [spent_with(10, Claim), spent_with(11, Claim)],
     extra_signatories: [owner, stranger],
   }
@@ -778,7 +782,7 @@ fn claim_and_recovery_tx() -> Transaction {
     ..placeholder,
     inputs: [reward_lock(10, 0), reward_lock(11, 1)],
     reference_inputs: [position_input(5, 0, owner)],
-    outputs: [fee_output(100_000_000)],
+    outputs: [fee_output(105_000_000)],
     redeemers: [spent_with(10, Claim), spent_with(11, Cancel)],
     extra_signatories: [owner, sponsor],
   }
@@ -789,7 +793,19 @@ test claim_and_recovery_approved_in_one_transaction() {
 }
 
 test claim_and_recovery_refused_when_the_recovery_skips_the_fee() fail {
-  run_approval(Transaction { ..claim_and_recovery_tx(), outputs: [] })
+  // The claim fee alone: 5 of the 105 ADA owed.
+  run_approval(
+    Transaction { ..claim_and_recovery_tx(), outputs: [fee_output(5_000_000)] },
+  )
+}
+
+test claim_and_recovery_refused_with_the_return_fee_alone() fail {
+  run_approval(
+    Transaction {
+      ..claim_and_recovery_tx(),
+      outputs: [fee_output(100_000_000)],
+    },
+  )
 }
 
 // Ballast holds both roles of a lock or neither: as the locker alone it would
@@ -815,6 +831,7 @@ fn full_claim_tx() -> Transaction {
     ..claim_tx(),
     outputs: [
       Output { ..lock.output, value: assets.from_lovelace(500_000_000) },
+      fee_output(2_500_000),
     ],
     withdrawals: [Pair(Script(own_hash), 0)],
     validity_range: interval.after(50),
@@ -827,6 +844,136 @@ test claim_passes_the_library_and_ballast_together() {
     linear.validate_claim(datum_of(lock), lock.output, full_claim_tx()),
     run_approval(full_claim_tx()),
   }
+}
+
+// ---- withdraw, the claim fee: one part in two hundred of what a claim takes out
+
+test claim_refused_without_the_claim_fee() fail {
+  run_approval(Transaction { ..claim_tx(), outputs: [] })
+}
+
+test claim_refused_one_lovelace_short_of_the_claim_fee() fail {
+  run_approval(Transaction { ..claim_tx(), outputs: [fee_output(4_999_999)] })
+}
+
+test claim_refused_when_the_claim_fee_goes_elsewhere() fail {
+  let elsewhere = Output {
+    ..fee_output(5_000_000),
+    address: address.from_verification_key(stranger),
+  }
+  run_approval(Transaction { ..claim_tx(), outputs: [elsewhere] })
+}
+
+test two_claims_refused_with_the_claim_fee_of_one() fail {
+  run_approval(
+    Transaction { ..two_claims_tx(), outputs: [fee_output(5_000_000)] },
+  )
+}
+
+// Only what stays at the vesting script is kept; the same datum elsewhere is
+// money the claim took out.
+test claim_refused_when_the_rest_is_kept_outside_the_vesting_script() fail {
+  let lock = reward_lock(10, 0)
+  run_approval(
+    Transaction {
+      ..full_claim_tx(),
+      outputs: [
+        Output {
+          ..lock.output,
+          address: address.from_verification_key(stranger),
+          value: assets.from_lovelace(500_000_000),
+        },
+        fee_output(2_500_000),
+      ],
+    },
+  )
+}
+
+test claim_fee_owed_only_on_what_leaves_the_lock() {
+  // 500 ADA goes back to the lock, so the fee is owed on the other 500.
+  run_approval(full_claim_tx())
+}
+
+test claim_refused_one_lovelace_short_on_a_partial_claim() fail {
+  let lock = reward_lock(10, 0)
+  run_approval(
+    Transaction {
+      ..full_claim_tx(),
+      outputs: [
+        Output { ..lock.output, value: assets.from_lovelace(500_000_000) },
+        fee_output(2_499_999),
+      ],
+    },
+  )
+}
+
+// What goes to a lock that names another locker is not kept: that locker
+// could take it back with no fee at all.
+test claim_refused_when_the_rest_goes_to_a_lock_ballast_does_not_hold() fail {
+  let lock = reward_lock(10, 0)
+  let theirs = VestingDatum {
+    ..datum_of(lock),
+    locker: VerificationKey(stranger),
+  }
+  run_approval(
+    Transaction {
+      ..full_claim_tx(),
+      outputs: [
+        Output {
+          ..lock.output,
+          value: assets.from_lovelace(500_000_000),
+          datum: InlineDatum(theirs),
+        },
+        fee_output(2_500_000),
+      ],
+    },
+  )
+}
+
+// Nor is what goes to a lock that pays someone else: they could claim it with
+// no Ballast withdrawal and no fee.
+test claim_refused_when_the_rest_goes_to_a_lock_that_pays_someone_else() fail {
+  let lock = reward_lock(10, 0)
+  let theirs = VestingDatum {
+    ..datum_of(lock),
+    beneficiary: VerificationKey(stranger),
+  }
+  run_approval(
+    Transaction {
+      ..full_claim_tx(),
+      outputs: [
+        Output {
+          ..lock.output,
+          value: assets.from_lovelace(500_000_000),
+          datum: InlineDatum(theirs),
+        },
+        fee_output(2_500_000),
+      ],
+    },
+  )
+}
+
+// A claim of 1,000 and a recovery of 1,000 owe 5 + 100 ADA, with or without
+// a new Ballast lock among the outputs.
+fn beside_a_new_lock(fee: Int) -> Transaction {
+  let lock = reward_lock(10, 0)
+  Transaction {
+    ..claim_and_recovery_tx(),
+    outputs: [
+      Output { ..lock.output, value: assets.from_lovelace(2_000_000_000) },
+      fee_output(fee),
+    ],
+  }
+}
+
+test claim_and_recovery_approved_beside_a_new_lock() {
+  run_approval(beside_a_new_lock(105_000_000))
+}
+
+// The new lock cannot stand in for the return fee: the claim fee is never
+// negative. A negative claim of 1,000 - 2,000 would cut the 105 to 95.
+test recovery_refused_when_a_new_lock_offsets_the_fee() fail {
+  run_approval(beside_a_new_lock(95_000_000))
 }
 
 test claim_refused_by_the_library_without_the_ballast_withdrawal() fail {

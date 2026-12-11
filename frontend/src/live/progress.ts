@@ -8,8 +8,6 @@ export type Facts = {
   /** The latest block's time, POSIX ms: the only clock the steps go by. */
   time: number;
   balance: bigint;
-  /** What funding the two locks pays Ballast's treasury. */
-  fundingFee: bigint;
   /** The position is at the Ballast script. */
   open: boolean;
   /** What each lock holds; null when there is no lock: not funded yet, claimed whole, or taken back. */
@@ -74,7 +72,7 @@ export function progress(session: Session, facts: Facts): Progress {
     plain: lock(held.plain, has("claimPlain") ? LIVE.reward : null),
   };
 
-  const needed = LIVE.deposit + 2n * LIVE.reward + facts.fundingFee + LIVE.spare;
+  const needed = LIVE.deposit + 2n * LIVE.reward + LIVE.spare;
   const live =
     session.position === undefined
       ? 2

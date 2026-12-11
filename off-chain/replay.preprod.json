@@ -1,116 +1,116 @@
 {
-  "ballastHash": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
+  "ballastHash": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
   "vestingHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
-  "start": 1797003226000,
-  "end": 1797003826000,
-  "recovery": 1797004006000,
-  "leftAt": 1797003612000,
+  "start": 1797016234000,
+  "end": 1797016834000,
+  "recovery": 1797017014000,
+  "leftAt": 1797016604000,
   "deposit": "100000000",
   "reward": "1000000000",
   "transactions": [
     {
       "step": "register the stake credential",
-      "hash": "4073437033a93f11bdfadd588527f3b332e4f1c2433fbb7ce201a3a0137c53f7"
+      "hash": "a435189002b9cd617864c953b44a1b4b1e72a410575209057b54304a42840b53"
     },
     {
       "step": "stayer deposits",
-      "hash": "0b9ed464202ad742f533ba7369e8b7fcec3032d59463bc3aaf427fdb60858fa5"
+      "hash": "5e5386f98f435de130dbb36a568a339f690f056e44575fbcf03ec3e73656d333"
     },
     {
       "step": "leaver deposits",
-      "hash": "aa0b850d2c066951305bb14ab12b90e00588e9b6a8f92c2a118b1c9caa6280b4"
+      "hash": "f9c0e873a8d0a1387a087a4185c89d00848bf18eeb74445f56cb70db9f41be38"
     },
     {
       "step": "sponsor funds four reward locks",
-      "hash": "06d7b30686f212783d90a6da47046fe65cfc9531c56def8999d0326fb8de2259"
+      "hash": "dddf4de9e364b0005a743cf0cb4b23df5a907d7438bed76d76ce15a29718c58a"
     },
     {
       "step": "leaver claims the Ballast lock at half time",
-      "hash": "25b1c9aadd1fae025b3a7ee0402dad6a896576e6cf93e314269ec69fec04fefb"
+      "hash": "5d69887e853b4c847943dd03bc851bfa48661a52c36d0213c2daacef04a54470"
     },
     {
       "step": "leaver withdraws the deposit",
-      "hash": "d8b11e6d226e352fa990499eac220d408b541edad2bc1b3b24b5b6c4a94d8660"
+      "hash": "733cbb6563392e33e1ee172d546c9efd8ae483f1d1d17248efb5c17e2268a2f6"
     },
     {
       "step": "leaver deposits again",
-      "hash": "c2db155f1d0e2c1387f47c5ec1d4f993902307c5e135472b2da048115aecf7e5"
+      "hash": "ed733f31290e26a4d8972214b24e90fd957efdbb6ab1ed80c422857488298c55"
     },
     {
       "step": "stayer claims the Ballast lock",
-      "hash": "0eef02d314b92416345bac157fd20bf0cb7a2e28f815ef3afa510861109a9fc2"
+      "hash": "ee2e4972c10843c1f68bb4e22883b8299108999867d27d1388b563aec902367e"
     },
     {
       "step": "stayer claims the plain lock",
-      "hash": "f4f8eabc1c6fcb20dfe8b23e6f50dbde87dbf6657bf9c59d0f28bfec0557a8d1"
+      "hash": "451543ea3a173f266dd3591c729cf39cf6a66304d136b3de1638888e8480e93a"
     },
     {
       "step": "leaver, gone since half time, claims the plain lock",
-      "hash": "bc4f808f6a6354e9ea008db2edcae21c5b28199af9174732bc32028e61d08b99"
+      "hash": "6e6e0574c68663ecdad70dbdd15027a16e2ee4fd1ccf0c82ae823955e2b68aa3"
     },
     {
       "step": "sponsor recovers the leaver's unvested reward",
-      "hash": "5a14e26767b6439ee193cfe9d8d62d8862136b12a4099beea3b95d2d1507a5ff"
+      "hash": "81215fd8b2811b12e5a5cdaf00da4e786374622649fb6ae10137fc270fabc2a2"
     },
     {
       "step": "stayer withdraws the deposit",
-      "hash": "535626d5e72906fb459a53ca3a742aefa8840b19ed667d2bf57d615a0ac00b6a"
+      "hash": "6664934098480a6780e17bf0bc5a435cea41986a8446b31e0e2c9921f7f5235e"
     },
     {
       "step": "leaver withdraws the second deposit",
-      "hash": "b72a25a6059cde43a38a50bbf1f951f84edb404cce367e8bececf2ad6f1fdf3d"
+      "hash": "cf8b47e39b43168662a25f0b3951d57a244136be861af9ed896b1420d7d21d0a"
     }
   ],
   "refusals": {
     "claimAfterWithdraw": {
       "purpose": "withdrawal",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "8ee863b84c37a6217020dde81b99342d4fe7022909511f06a64ea829948db4a2"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "1ff6e7e67ef6d663a739963f084a67577afcb3f041368944bf06372c11129b1a"
     },
     "someoneElsesReward": {
       "purpose": "withdrawal",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "0f4a2185d37339389723e0e465690364f3f8f609c52fe3e5f99a25ab29ca281e"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "3fb2f02c4a99ddf8e744e02db68d8d3806a15c09d513afd21b4e8ab87c762c1d"
     },
     "twoLocksOnePosition": {
       "purpose": "withdrawal",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "b45a8871292c8f94368c478071bb1ca0f8270bc53f09707f05cfec649da4dd0a"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "489395cea55a845a8016c3190e79ee09ca10d782b525f8d4483b0d3d6c4c519e"
     },
     "forgedPosition": {
       "purpose": "mint",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "ddf9dba21c3163e46a053c9cee93f5f580947a6dbc1f3e375d986836c29ae506"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "8d38dad1a9a96a54c5ad1c99e89124a4f57e1b722460d59063784b3596a8ce70"
     },
     "newDepositOldLock": {
       "purpose": "withdrawal",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "e3329665c1d1bde1b4e5317cdcbfd3137d8cc73574d357e916cacc51653138b7"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "f5baec13345f3e5596c10767e79f40bf04658017deb8aa93f6fc7fb1b736d61c"
     },
     "earlyRecovery": {
       "purpose": "spend",
       "script": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
-      "recordedTx": "213d0f4037e0457b0cc16bfbde44b3faa258231a382151ea0668f64e2a850809"
+      "recordedTx": "a5f50eecb4e821962466dea45eeb843d52dba2e13dcfc57d2d4aa123ab0f9a64"
     },
     "withdrawByNonOwner": {
       "purpose": "spend",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "2d0580cc2d5fd0d18aa941e797a7c925ba25be5247b649ba09e12dddf26057a5"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "9d8899654f79241b0bf3299c83964c216ffb98116143d9e96d636c0a68cde36c"
     },
     "tokenKeptWithoutBurn": {
       "purpose": "spend",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "fe99c5d8a8a4610d7883b9cc8b1d1f16fa8e8c0aaf2aa35966a522a786689217"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "31bf40dbe2b4833af8205c70f1a42c1f05deb1c4f29c50930d8017bba0991560"
     },
     "recoveryWithoutFee": {
       "purpose": "withdrawal",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "21c1a5b4a82792cb7390636eccbbacfb39b7c4c68d6d6beff8bf9c38ecb4c074"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "5c28af03d0f930707672300ccd8a41942f098df182f5da4a3aa7b6d8a65ee24d"
     },
     "recoveryByStranger": {
       "purpose": "withdrawal",
-      "script": "a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c",
-      "recordedTx": "fede2f5ac67511354a9c696e496b5f0b9b27e08759bb11f334c5473b62bc1c0e"
+      "script": "9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4",
+      "recordedTx": "06e47dc21cc3b0dd624703b74951ae99992adf73bfb94ad37d9dd22ad8161b88"
     }
   },
   "paid": {
@@ -128,8 +128,8 @@
     "ballast": "500000000"
   },
   "fees": {
-    "funding": "10000000",
+    "onClaim": "7500000",
     "onReturn": "50000000"
   },
-  "recoveryTx": "5a14e26767b6439ee193cfe9d8d62d8862136b12a4099beea3b95d2d1507a5ff"
+  "recoveryTx": "81215fd8b2811b12e5a5cdaf00da4e786374622649fb6ae10137fc270fabc2a2"
 }

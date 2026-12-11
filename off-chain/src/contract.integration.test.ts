@@ -224,9 +224,10 @@ const REWARD = 1_000n * ADA;
     expect(report.recoveryTx).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("pays the protocol 0.5% of the reward tied to positions and 10% of what returns", () => {
-    // Two Ballast locks were funded; the two plain locks carry no fee.
-    expect(report.fees.funding).toBe((2n * REWARD * 5n) / 1_000n);
+  it("pays the protocol 0.5% of what the Ballast claims took out and 10% of what returns", () => {
+    // The two Ballast claims took out half a reward and a whole one; plain claims carry no fee.
+    expect(report.fees.onClaim).toBe(((report.paid.leaver.ballast + report.paid.stayer.ballast) * 5n) / 1_000n);
+    expect(report.fees.onClaim).toBe(((REWARD / 2n + REWARD) * 5n) / 1_000n);
     expect(report.fees.onReturn).toBe(report.returned.ballast / 10n);
   });
 

@@ -94,18 +94,26 @@ const terms = {
     ]);
   });
 
-  it("charges 0.5% on the reward tied to positions, and nothing on a plain lock", () => {
+  it("charges 0.5% of what a claim takes out of a Ballast lock, and nothing on a plain lock", () => {
     const ballast = offline(settingsRef(0));
     const tied = ballast.rewardLock(terms);
     const plain = { ...tied, beneficiary: { kind: "key", hash: terms.sponsorKeyHash } } as const;
+    const lock = {
+      input: { txHash: "00".repeat(32), outputIndex: 0 },
+      output: { address: "", amount: [{ unit: "lovelace", quantity: terms.reward.toString() }] },
+    };
+    const half = (terms.start + terms.end) / 2;
     expect(treasury.startsWith("addr_test1")).toBe(true);
-    expect(ballast.fundingFee(tied, tied, plain)).toBe((2n * terms.reward * 5n) / 1_000n);
-    expect(ballast.fundingFee(plain)).toBe(0n);
+    // Half way, half the reward goes back to the lock: the fee is on the other half.
+    expect(ballast.claimFee(lock, tied, half)).toBe((terms.reward / 2n) * 5n / 1_000n);
+    // At the end nothing goes back: the fee is on the whole lock.
+    expect(ballast.claimFee(lock, tied, terms.end)).toBe((terms.reward * 5n) / 1_000n);
+    expect(ballast.claimFee(lock, plain, terms.end)).toBe(0n);
     // A fee smaller than an output can hold is raised to 1 ADA.
-    expect(ballast.fundingFee({ ...tied, vesting: [{ ...tied.vesting[0]!, total: 10n }] })).toBe(
-      1_000_000n,
-    );
+    const small = { ...lock, output: { ...lock.output, amount: [{ unit: "lovelace", quantity: "10000000" }] } };
+    expect(ballast.claimFee(small, { ...tied, vesting: [{ ...tied.vesting[0]!, total: 10_000_000n }] }, terms.end)).toBe(1_000_000n);
   });
+
 
   it("rounds the return fee up, so ten times the fee always covers what comes back", () => {
     const lock = {

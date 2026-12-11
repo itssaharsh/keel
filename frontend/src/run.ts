@@ -36,7 +36,7 @@ export type RecordedRun = {
     leaver: { plain: string; ballast: string };
   };
   returned: { plain: string; ballast: string };
-  fees: { funding: string; onReturn: string };
+  fees: { onClaim: string; onReturn: string };
   recoveryTx: string;
 };
 

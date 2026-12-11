@@ -277,7 +277,6 @@ export async function read(connection: Connection, session: Session): Promise<Fa
   return {
     time: now.time,
     balance: await balanceOf(connection),
-    fundingFee: contract.fundingFee(now.datum.ballast, now.datum.plain),
     open: now.position !== undefined,
     held: {
       ballast: now.ballast ? lovelaceIn(now.ballast) : null,

@@ -4,28 +4,28 @@
 
 A sponsor (an exchange, a lending market, a treasury programme) pays depositors to keep liquidity in place for a campaign. Paid through a plain vesting lock, a reward keeps vesting after the deposit behind it is gone. Ballast ties each reward to its deposit: the reward vests only while the depositor's position is open, and the part a leaver did not earn goes back to the sponsor.
 
-One campaign on Cardano preprod, paid both ways: 1,000 ADA of reward for each of two depositors of 100 ADA. One of them claims at half time and withdraws 386 seconds into the 600-second campaign.
+One campaign on Cardano preprod, paid both ways: 1,000 ADA of reward for each of two depositors of 100 ADA. One of them claims at half time and withdraws 370 seconds into the 600-second campaign.
 
 | | Plain vesting lock | Ballast |
 |---|---:|---:|
 | Paid to the depositor who stayed | 1,000 ADA | 1,000 ADA |
 | Paid to the depositor who left | 1,000 ADA | 500 ADA |
 | **Back to the sponsor**, after Ballast's 50 ADA return fee | **0 ADA** | **450 ADA** |
-| **Sponsor's cost per ADA-day of deposit kept**, fees included | **1,753 ADA** | **1,367 ADA, 22% less** |
+| **Sponsor's cost per ADA-day of deposit kept**, fees included | **1,781 ADA** | **1,381 ADA, 23% less** |
 
-Cost per ADA-day kept is what the sponsor spent (rewards paid plus Ballast's fees) divided by each deposit times the days it stayed. A ten-minute campaign makes it large; read the columns against each other.
+Cost per ADA-day kept is what the sponsor spent (rewards paid plus Ballast's return fee) divided by each deposit times the days it stayed. A ten-minute campaign makes it large; compare the columns.
 
-Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/25b1c9aadd1fae025b3a7ee0402dad6a896576e6cf93e314269ec69fec04fefb), [withdrawal](https://preprod.cardanoscan.io/transaction/d8b11e6d226e352fa990499eac220d408b541edad2bc1b3b24b5b6c4a94d8660), the [claim Ballast refused](https://preprod.cardanoscan.io/transaction/8ee863b84c37a6217020dde81b99342d4fe7022909511f06a64ea829948db4a2) after it, and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/5a14e26767b6439ee193cfe9d8d62d8862136b12a4099beea3b95d2d1507a5ff). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). Watch it, or run it with a preprod wallet, on [the page](https://ballast-pi-eight.vercel.app); replay it with `just replay 600 180`.
+Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/5d69887e853b4c847943dd03bc851bfa48661a52c36d0213c2daacef04a54470), [withdrawal](https://preprod.cardanoscan.io/transaction/733cbb6563392e33e1ee172d546c9efd8ae483f1d1d17248efb5c17e2268a2f6), the [claim Ballast refused](https://preprod.cardanoscan.io/transaction/1ff6e7e67ef6d663a739963f084a67577afcb3f041368944bf06372c11129b1a) after it, and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/81215fd8b2811b12e5a5cdaf00da4e786374622649fb6ae10137fc270fabc2a2). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). Watch it, or run it with a preprod wallet, on [the page](https://ballast-pi-eight.vercel.app); replay it with `just replay 600 180`.
 
 ## Deployed on preprod
 
 | Script | Script hash (policy ID) | Address |
 |---|---|---|
-| Ballast: position token policy, positions, approval of every claim and recovery | `a8985ed857ae779cb8e4ce8c92934d963187aaf14bde6a24ecf3e45c` | `addr_test1wz5fshkc27h8089cun8gey5nfktrrpa2799au63yane7ghqzy0zej` |
+| Ballast: position token policy, positions, approval of every claim and recovery | `9c1b285f1ab57e2f81e543a859330357f7ba095896dfd891e7fa84e4` | `addr_test1wzwpk2zlr26hutupu4p6skfnqdtl0wsftztdlky3ulagfeqwn0wu7` |
 | Linear vesting (contracts-library, unmodified): the reward locks | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` | `addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq` |
 | Settings (contracts-library): the pause flag; token name `settings` | `9b43a8c1361b2a118158ae7e32d9e25185aa0e63413277936ed42725` | `addr_test1wzd582xpxcdj5yvptzh8uvkeufgct2swvdqnyaundm2zwfgcwkph2` |
 
-Settings was launched in [`cb2dd08d…0a10`](https://preprod.cardanoscan.io/transaction/cb2dd08dcf1edfe58f0fca8a4e8efdb17eceb3072f73061dd524dbdd80210a10) and Ballast's stake credential registered in [`40734370…53f7`](https://preprod.cardanoscan.io/transaction/4073437033a93f11bdfadd588527f3b332e4f1c2433fbb7ce201a3a0137c53f7). The deployment is [`off-chain/settings.preprod.json`](off-chain/settings.preprod.json); the Ballast script is derived from it.
+Settings was launched in [`cb2dd08d…0a10`](https://preprod.cardanoscan.io/transaction/cb2dd08dcf1edfe58f0fca8a4e8efdb17eceb3072f73061dd524dbdd80210a10) and Ballast's stake credential registered in [`a4351890…0b53`](https://preprod.cardanoscan.io/transaction/a435189002b9cd617864c953b44a1b4b1e72a410575209057b54304a42840b53). The deployment is [`off-chain/settings.preprod.json`](off-chain/settings.preprod.json); the Ballast script is derived from it.
 
 ## Why this, why now
 
@@ -93,9 +93,9 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 
 **Each refusal is also left on chain.** A refused transaction normally leaves no trace, because the builder runs the scripts first and never submits. The campaign therefore builds each refused action a second time without running the scripts, marks it as failing and submits it, paid for by a throwaway account. A node accepts a transaction marked as failing only if one of its scripts really fails; it then keeps the sender's collateral and spends nothing else. So each of these transactions in a block is the chain's own record that the action was refused. `just replay` prints the ten hashes and saves them in `replay.<network>.json`; the devnet test "every refused action is on chain as a failed transaction that cost its collateral" checks them.
 
-`just test` runs 67 Aiken checks, 32 off-chain tests (19 of them against a devnet it starts and stops itself) and 11 tests of the page.
+`just test` runs 79 Aiken checks, 32 off-chain tests (19 of them against a devnet it starts and stops itself) and 11 tests of the page.
 
-**The tests are themselves tested.** `just -f on-chain/Justfile mutants` removes or weakens one rule of the validator at a time, 30 times, and runs the Aiken checks against each copy. A copy that still passes every check would mean a rule nobody tests. All 30 are caught.
+**The tests are themselves tested.** `just -f on-chain/Justfile mutants` removes or weakens one rule of the validator at a time, 39 times, and runs the Aiken checks against each copy. A copy that still passes every check would mean a rule nobody tests. All 39 are caught.
 
 ## Rules Ballast chose
 
@@ -103,7 +103,7 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 - **Unclaimed rewards at recovery.** A depositor has until the recovery time (campaign end plus the grace period) to claim. From then on the sponsor's recovery takes whatever the lock still holds, vested or not. This is the library's rule and Ballast keeps it; until the sponsor actually recovers, a late claim still works. Tested on the devnet: "after the grace period the sponsor's recovery takes a reward nobody claimed".
 - **Nothing can hold a depositor's money.** The pause flag stops new deposits only. Withdrawing needs the owner's signature and nothing else; claiming reads no flag (`withdraw_cannot_be_paused`, `claim_cannot_be_paused`).
 - **A leaver's remainder waits for the recovery time.** The library has no early cancel, so a depositor who leaves in the first minute ties up the rest of that lock until then. A sponsor bounds this by funding in periods: one lock per position per period, renewed only for positions still open.
-- **Fees.** 10% of the reward ADA a sponsor takes back, and 0.5% of the reward locked through Ballast, paid when the campaign is funded. In the campaign above that is 50 of the 500 ADA recovered and 10 ADA at funding, so of the 500 ADA a plain lock would have paid to someone who had left, the sponsor gets 450 back. **The validator enforces the return fee:** Ballast is the lock's locker, and it approves a recovery only if the transaction pays the treasury key, a parameter of the script, a tenth of the ADA in every lock it takes back, at that key's own address with no stake part. A lock built to avoid this (the sponsor's own key as locker) never pays out. The fee is the price of a recovery: a sponsor that funds a lock for a position of its own is paid by claim like any depositor, which moves its own money and gains it nothing. The funding fee is an output the `fund` builder adds; nothing on chain checks it, because no script runs when a lock is created.
+- **Fees.** 10% of the reward ADA a sponsor takes back, and 0.5% of the reward ADA a claim takes out of a lock, paid by the claimer. In the campaign above that is 50 of the 500 ADA recovered and 7.5 ADA on claims, so of the 500 ADA a plain lock would have paid to someone who had left, the sponsor gets 450 back. **The validator enforces both:** Ballast is the lock's locker, and it approves a claim or a recovery only if the transaction pays the treasury key, a parameter of the script, a tenth of the ADA in every lock it takes back plus a two-hundredth of what its claims take out, at that key's own address with no stake part. A lock built to avoid this (the sponsor's own key as locker) never pays out. The return fee is the price of a recovery: a sponsor that funds a lock for a position of its own is paid by claim like any depositor, which moves its own money and gains it nothing.
 
 ## Run it
 
@@ -153,8 +153,8 @@ What got in the way while building with both tools, with steps to reproduce each
 
 - **Real:** the validator, the reward locks, and every transaction in the tests and the replay. Refused actions are real transactions that a script rejects.
 - **Simulated:** the sponsor and the depositors are accounts of one test wallet, with test ADA. No live programme or pool has used it.
-- **Not built:** on-chain enforcement of the funding fee; a pool-side contract that creates the reward lock when a deposit is made (the sponsor's key creates the locks, so a depositor reads the lock before relying on it); an audit. The contracts-library is itself a pre-release and not audited.
-- **Reviewed, not audited:** the validator was reviewed twice during the build by an AI reviewer started with no knowledge of how it was written, given the specification, the change and the library's source. Neither review found a way to take or freeze funds. What they did find is fixed (a schedule that could hide a cliff, a fee output that could carry someone else's stake key, tests that changed more than one thing) or stated under *Assumptions* in the specification.
+- **Not built:** a pool-side contract that creates the reward lock when a deposit is made (the sponsor's key creates the locks, so a depositor reads the lock before relying on it); an audit. The contracts-library is itself a pre-release and not audited.
+- **Reviewed, not audited:** the validator was reviewed three times during the build by an AI reviewer started with no knowledge of how it was written, given the specification, the change and the library's source. None found a way to take or freeze funds. What they did find is fixed (a schedule that could hide a cliff, a fee output that could carry someone else's stake key, tests that changed more than one thing) or stated under *Assumptions* in the specification.
 - **Dependencies:** `off-chain/package-lock.json` pins what was tested. `npm audit --omit=dev` there reports two high-severity advisories, both in `@fastify/busboy` (multipart form parsing), which arrives through `undici`, `@connectrpc/connect-node`, `@utxorpc/sdk` and `@meshsdk/provider`; npm lists no fixed version. This project sends no multipart forms and does not use the UTxO RPC provider.
 - **Networks:** local devnet and preprod only. Nothing here has touched mainnet.
 

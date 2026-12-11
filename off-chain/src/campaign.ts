@@ -132,8 +132,8 @@ export type CampaignReport = {
   };
   /** Reward lovelace left in the leaver's lock when the sponsor could recover it. */
   returned: { plain: bigint; ballast: bigint };
-  /** Lovelace the treasury received: when the locks were funded, and out of the recovery. */
-  fees: { funding: bigint; onReturn: bigint };
+  /** Lovelace the treasury received: out of the Ballast claims, and out of the recovery. */
+  fees: { onClaim: bigint; onReturn: bigint };
   recoveryTx: string;
 };
 
@@ -279,9 +279,10 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
     before: UTxO,
     marker: string,
     built: BuiltTx,
-  ): Promise<{ paid: bigint; rest: UTxO | undefined }> => {
-    const rest = await ballast.lockIn(await submit(step, actor, built), marker);
-    return { paid: lovelaceOf(before) - lovelaceOf(rest), rest };
+  ): Promise<{ paid: bigint; fee: bigint; rest: UTxO | undefined }> => {
+    const hash = await submit(step, actor, built);
+    const rest = await ballast.lockIn(hash, marker);
+    return { paid: lovelaceOf(before) - lovelaceOf(rest), fee: await feeIn(hash), rest };
   };
 
   // ---- First half: both positions are open. Things that must not work.
@@ -532,7 +533,10 @@ export async function playCampaign(input: CampaignInput): Promise<CampaignReport
     },
     // What was still locked when the sponsor could recover it.
     returned: { plain: lovelaceOf(leaverPlain.rest), ballast: lovelaceOf(leaverBallastRest) },
-    fees: { funding: await feeIn(funded), onReturn: await feeIn(recoveryTx) },
+    fees: {
+      onClaim: leaverBallastHalf.fee + stayerBallast.fee,
+      onReturn: await feeIn(recoveryTx),
+    },
     recoveryTx,
   };
 }

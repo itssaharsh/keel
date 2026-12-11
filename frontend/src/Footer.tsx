@@ -64,9 +64,8 @@ export function Footer({ run }: { run: RecordedRun | null }) {
           </div>
         </dl>
         <p>
-          What is real: every number above is read from recorded transactions. The return fee is
-          enforced on chain. The funding fee is an output the transaction builder adds, and nothing
-          on chain checks it.
+          What is real: every number above is read from recorded transactions. Both of Ballast's
+          fees, on what a claim pays out and on what the sponsor takes back, are enforced on chain.
         </p>
       </div>
     </footer>
