@@ -17,58 +17,33 @@ import {
 } from "../run";
 import { devnet, reducedMotion } from "../site";
 import { Copy, Tx } from "../Tx";
-import { Plate, Ring } from "./Plate";
+import { Flow, SHOT_HIT_MS } from "./Flow";
 import { Scrubber } from "./Scrubber";
 
-// "Replay the campaign" takes about nine seconds: the campaign at a steady
-// rate, a hard stop at the leave while the ring is stamped, then the grace
-// period, and only then the unpaid reward running down the pipe to the sponsor.
+// A replay takes about ten seconds: the sponsor funding both locks, the
+// campaign at a steady rate, a stop at the leave while the valve turns, then
+// the grace period, and only then the unpaid reward flowing back. The page
+// plays it on its own a few times, and rests on the result once anyone
+// touches it.
+const FUND_MS = 1100;
+const FILL_AT_MS = 250;
 const CAMPAIGN_MS = 6000;
 const STOP_MS = 900;
 const GRACE_MS = 1200;
-const COUNT_MS = 600;
+const HOLD_MS = 4200;
+const PLAYS = 3;
 
 type Moments = ReturnType<typeof marks>;
 
-/** Campaign time `wall` ms into a replay. */
+/** Campaign time `wall` ms into a replay's campaign. */
 function replayTime(at: Moments, wall: number): number {
   const rate = at.end / CAMPAIGN_MS;
   const stop = at.left / rate;
   const moving = wall <= stop ? wall : Math.max(stop, wall - STOP_MS);
-  const time =
-    moving <= CAMPAIGN_MS
-      ? moving * rate
-      : Math.min(at.takenBack, at.end + ((moving - CAMPAIGN_MS) / GRACE_MS) * (at.takenBack - at.end));
-  if (!reducedMotion) return time;
-  // Reduced motion: nothing travels. The clock steps from one moment to the next.
-  return [0, at.claimed, at.left, at.end, at.takenBack].findLast((moment) => moment <= time) ?? 0;
+  return moving <= CAMPAIGN_MS
+    ? moving * rate
+    : Math.min(at.takenBack, at.end + ((moving - CAMPAIGN_MS) / GRACE_MS) * (at.takenBack - at.end));
 }
-
-/** A figure that counts up to its value at a steady rate. Down, it switches at once. */
-function useCount(target: number): number {
-  const [shown, setShown] = useState(target);
-  const from = useRef(target);
-  useEffect(() => {
-    const start = from.current;
-    from.current = target;
-    if (reducedMotion || target <= start) {
-      setShown(target);
-      return;
-    }
-    const began = performance.now();
-    let frame = requestAnimationFrame(function step(now) {
-      const share = Math.min(1, (now - began) / COUNT_MS);
-      setShown(start + (target - start) * share);
-      if (share < 1) frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return Math.min(shown, target);
-}
-
-/** A moving amount in whole ADA; exact once it has reached `final`. */
-const figure = (lovelace: number, final: string | number): string =>
-  ada(lovelace, lovelace === Number(final) ? 2 : 0);
 
 const sentence = (step: string): string => step[0]!.toUpperCase() + step.slice(1);
 
@@ -87,7 +62,12 @@ export function First({ run }: { run: RecordedRun | null }) {
             </svg>
             Ballast
           </div>
-          {run && <p className="run-note desk">{note}</p>}
+          {run && (
+            <p className="run-note">
+              <i aria-hidden="true" />
+              {note}
+            </p>
+          )}
         </header>
         <div className="head">
           <h1>
@@ -105,7 +85,6 @@ export function First({ run }: { run: RecordedRun | null }) {
           </p>
         </div>
         {run ? <Campaign run={run} /> : <NoRun />}
-        {run && <p className="run-note under">{note}</p>}
       </div>
     </section>
   );
@@ -113,222 +92,138 @@ export function First({ run }: { run: RecordedRun | null }) {
 
 function Campaign({ run }: { run: RecordedRun }) {
   const at = marks(run);
-  // The page opens on the finished run.
-  const [t, setT] = useState(at.takenBack);
-  const [playing, setPlaying] = useState(false);
-  // How often the clock has crossed the leave, and how often the take-back,
-  // when the unpaid part runs down the pipe: each crossing plays its moment once.
-  const [stamps, setStamps] = useState(0);
+  // Without motion the page opens on the finished run; with it, on the replay.
+  const [t, setT] = useState(reducedMotion ? at.takenBack : 0);
+  const [filled, setFilled] = useState(reducedMotion);
+  const [funding, setFunding] = useState(0);
+  const [shots, setShots] = useState(0);
+  // How often the unpaid part has come back: the result card answers each time.
   const [flows, setFlows] = useState(0);
-  const [tab, setTab] = useState<"plain" | "ballast">("ballast");
+  const [playing, setPlaying] = useState(false);
   const [refusalOpen, setRefusalOpen] = useState(false);
   const last = useRef(t);
   const frame = useRef(0);
+  const timer = useRef(0);
+  const plays = useRef(0);
+  const touched = useRef(false);
 
   const move = (next: number) => {
-    if (last.current < at.left && next >= at.left) setStamps((count) => count + 1);
     if (last.current < at.takenBack && next >= at.takenBack) setFlows((count) => count + 1);
     last.current = next;
     setT(next);
   };
   const stop = () => {
     cancelAnimationFrame(frame.current);
+    clearTimeout(timer.current);
     setPlaying(false);
   };
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-
   const replay = () => {
     stop();
     setRefusalOpen(false);
     setPlaying(true);
+    setFilled(false);
+    setFunding((count) => count + 1);
+    plays.current += 1;
     const began = performance.now();
+    move(0);
     const tick = (now: number) => {
-      const next = replayTime(at, now - began);
+      const wall = now - began;
+      if (wall >= FILL_AT_MS) setFilled(true);
+      const next = wall < FUND_MS ? 0 : replayTime(at, wall - FUND_MS);
       move(next);
       if (next < at.takenBack) frame.current = requestAnimationFrame(tick);
-      else setPlaying(false);
+      else {
+        setPlaying(false);
+        if (!touched.current && plays.current < PLAYS)
+          timer.current = window.setTimeout(replay, HOLD_MS);
+      }
     };
-    move(0);
     frame.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => {
+    if (!reducedMotion) timer.current = window.setTimeout(replay, 500);
+    return () => {
+      cancelAnimationFrame(frame.current);
+      clearTimeout(timer.current);
+    };
+  }, []);
+  // Anyone who reaches for the page stops it replaying on its own.
+  const touch = () => {
+    if (touched.current) return;
+    touched.current = true;
+    if (!playing) clearTimeout(timer.current);
   };
   /** Go to a moment from just before it, so that it happens in front of the reader. */
   const jump = (to: number) => {
     stop();
-    setTab("ballast");
+    setFilled(true);
+    setRefusalOpen(false);
     move(to - 1);
     frame.current = requestAnimationFrame(() => move(to));
   };
+  /** The leaver tries to claim again after leaving: the claim bounces off the valve. */
+  const tryClaim = () => {
+    stop();
+    setFilled(true);
+    setRefusalOpen(false);
+    const shutting = last.current < at.left;
+    move(at.left);
+    const wait = shutting && !reducedMotion ? 700 : 0;
+    timer.current = window.setTimeout(() => {
+      setShots((count) => count + 1);
+      timer.current = window.setTimeout(() => setRefusalOpen(true), reducedMotion ? 0 : SHOT_HIT_MS + 150);
+    }, wait);
+  };
 
-  const reward = Number(run.reward);
-  const level = levelsAt(run, t);
   const final = levelsAt(run, at.takenBack);
-  const left = t >= at.left;
-  const ended = t >= at.end;
-  const taken = t >= at.takenBack;
-  // The unpaid part counts up on the plate at the leave; what comes back
-  // counts up in the sponsor's tank when it is taken back.
-  const unpaid = useCount(level.unpaid);
-  const back = useCount(level.back);
-  const draft = [1, 0.75, 0.5, 0.25, 0].map((share) => ada(reward * share));
-  const whose = `the leaver's ${ada(reward)} ADA reward`;
-  const withdrawal = txOf(run, STEP.leave);
   const refused = run.refusals.claimAfterWithdraw;
 
   return (
-    <div className="stage" data-show={tab}>
-      <div
-        className="tabs"
-        role="tablist"
-        aria-label="The same reward on two kinds of lock"
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-          const next = tab === "plain" ? "ballast" : "plain";
-          setTab(next);
-          document.getElementById(`t-${next}`)?.focus();
-        }}
-      >
-        {(["plain", "ballast"] as const).map((kind) => (
-          <button
-            type="button"
-            role="tab"
-            key={kind}
-            id={`t-${kind}`}
-            aria-selected={tab === kind}
-            aria-controls={`p-${kind}`}
-            tabIndex={tab === kind ? 0 : -1}
-            onClick={() => setTab(kind)}
-          >
-            {kind === "plain" ? "Plain lock" : "Ballast"}
-          </button>
-        ))}
-      </div>
-
-      <Plate
-        kind="plain"
-        tab="plain"
-        name="Plain lock"
-        sub={whose}
-        marks={draft}
-        level={level.plain / reward}
-        scale={
-          left && (
-            <div
-              className="left-here"
-              style={{ "--at": levelsAt(run, at.left).plain / reward } as CSSProperties}
-            >
-              <em>Deposit left at {seconds(at.left)} s. Still paying.</em>
-            </div>
-          )
-        }
-      >
-        <div className="outlet" />
-        <div className="verdict">
-          <span className="big raised num">{ada(run.returned.plain)}</span>
-          <span className="unit raised">ADA back</span>
+    <div className="stage" onPointerDown={touch} onKeyDown={touch}>
+      <div className="scene-card">
+        <div className="scene-head">
+          <h2 className="eyebrow">The leaver's {ada(run.reward)} ADA reward, in two kinds of lock</h2>
+          <ul className="legend">
+            <li>
+              <i className="teal" /> the sponsor's
+            </li>
+            <li>
+              <i className="coral" /> paid to the depositor
+            </li>
+          </ul>
         </div>
-        <div className="paid">
-          <strong className="num">{figure(level.plain, run.paid.leaver.plain)} ADA</strong>
-          {ended ? "paid to the depositor who left" : "vested so far"}
-        </div>
-      </Plate>
-      <div className="cap" aria-hidden="true" />
-
-      <Plate
-        kind="ballast"
-        tab="ballast"
-        className={left ? "left" : ""}
-        name="Ballast"
-        sub={whose}
-        marks={draft}
-        level={level.ballast / reward}
-        scale={
-          left && (
-            <div className="load">
-              <span className="load-label">
-                Deposit left at {seconds(at.left)} s. Paying stops here.
-                {withdrawal && (
-                  <small>
-                    Withdrawal <Tx hash={withdrawal} />
-                  </small>
-                )}
-              </span>
-              <span className={stamps > 0 ? "plimsoll stamp" : "plimsoll"} key={stamps}>
-                {/* The ring is the link where there is an explorer to link to. */}
-                {withdrawal && !devnet ? (
-                  <Tx hash={withdrawal} label="The transaction that withdrew the deposit">
-                    <Ring />
-                  </Tx>
-                ) : (
-                  <Ring />
-                )}
-              </span>
-            </div>
-          )
-        }
-      >
-        <div className="unpaid" />
-        <div className="outlet" />
-        <div className="verdict">
-          <span className="big raised num">
-            {taken ? ada(final.back) : figure(unpaid, final.unpaid)}
-          </span>
-          <span className="unit raised num">
-            of {ada(reward)} ADA {left && !taken ? "unpaid" : "back"}
-          </span>
-        </div>
-        <div className="paid">
-          <strong className="num">{figure(level.ballast, run.paid.leaver.ballast)} ADA</strong>
-          {left ? (
-            <>
-              paid to the depositor who left
-              <span>
-                : {Number(run.paid.leaver.ballast) * 2 === reward ? "the half that" : "what"} had
-                vested when they claimed, at {seconds(at.claimed)} s
-              </span>
-            </>
-          ) : (
-            "vested so far"
-          )}
-        </div>
-      </Plate>
-      {refusalOpen && refused && (
-        <Refusal run={run} refusal={refused} onClose={() => setRefusalOpen(false)} />
-      )}
-
-      <div className="pipe" aria-hidden="true">
-        <i className="flange a" />
-        <span className="glass" data-on={taken || undefined}>
-          {flows > 0 && !reducedMotion && <i className="slug" key={flows} />}
-        </span>
-        <i className="flange b" />
+        <Flow run={run} t={t} filled={filled} funding={funding} shots={shots} />
+        <Scrubber
+          at={at}
+          t={t}
+          onScrub={(next) => {
+            stop();
+            setFilled(true);
+            setRefusalOpen(false);
+            move(next);
+          }}
+        />
       </div>
 
       <aside className="side">
-        <div
-          className="tank"
-          style={{ "--fill": back / reward } as CSSProperties}
-        >
-          <div>
-            <h2>Back to the sponsor</h2>
-            <div className="back num">
-              <span className="of-ballast">{figure(back, final.back)}</span>
-              <span className="of-plain">{ada(run.returned.plain)}</span>
-              <small>ADA</small>
-            </div>
-          </div>
-          <p className="of-ballast">
-            {!left ? (
-              "Nothing to take back while the deposit stays."
-            ) : !taken ? (
-              `${ada(final.unpaid)} ADA unpaid. The sponsor can take it back from ${seconds(at.takenBack)} s.`
-            ) : (
-              <>
-                Taken back after a {ada(run.fees.onReturn)} ADA return fee, tx{" "}
-                <Tx hash={run.recoveryTx} />
-              </>
-            )}
+        <div className="tank">
+          {flows > 0 && <i className="land" key={flows} aria-hidden="true" />}
+          <h2>Back to the sponsor</h2>
+          <p className="back num">
+            {ada(final.back)}
+            <small>ADA</small>
           </p>
-          <p className="of-plain">A plain lock keeps paying. Nothing comes back.</p>
+          <p>
+            Taken back after a {ada(run.fees.onReturn)} ADA return fee, tx{" "}
+            <Tx hash={run.recoveryTx} />
+          </p>
+          <p className="versus">
+            <span>A plain lock keeps paying. Nothing comes back.</span>
+            <b className="num">
+              {ada(run.returned.plain)}
+              <small>ADA</small>
+            </b>
+          </p>
         </div>
 
         <div className="actions">
@@ -338,7 +233,13 @@ function Campaign({ run }: { run: RecordedRun }) {
               <path d="M1 7h14M10 2l5 5-5 5" />
             </svg>
           </a>
-          <button className="btn secondary" type="button" onClick={replay}>
+          <button
+            className="btn secondary replay"
+            type="button"
+            onClick={replay}
+            data-playing={playing || undefined}
+            style={{ "--p": t / at.takenBack } as CSSProperties}
+          >
             Replay the campaign
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M4 2.5v11l9-5.5z" fill="currentColor" stroke="none" />
@@ -347,52 +248,26 @@ function Campaign({ run }: { run: RecordedRun }) {
         </div>
 
         <div className="samples">
-          <h2 className="eyebrow">One-click samples</h2>
-          <button
-            type="button"
-            onClick={() => {
-              setRefusalOpen(false);
-              jump(at.left);
-            }}
-          >
+          <h2 className="eyebrow">Try these</h2>
+          <button type="button" onClick={() => jump(at.left)}>
             Leave early <span className="num">{seconds(at.left)} s</span>
           </button>
           {refused && (
-            <button
-              type="button"
-              onClick={() => {
-                stop();
-                setTab("ballast");
-                move(at.left);
-                setRefusalOpen(true);
-              }}
-            >
+            <button type="button" onClick={tryClaim}>
               Try to claim after leaving <span className="num">{seconds(at.left)} s</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setRefusalOpen(false);
-              jump(at.takenBack);
-            }}
-          >
+          <button type="button" onClick={() => jump(at.takenBack)}>
             Take the reward back <span className="num">{seconds(at.takenBack)} s</span>
           </button>
         </div>
 
+        {refusalOpen && refused && (
+          <Refusal run={run} refusal={refused} onClose={() => setRefusalOpen(false)} />
+        )}
         <Log run={run} t={t} follow={playing} />
       </aside>
 
-      <Scrubber
-        at={at}
-        t={t}
-        onScrub={(next) => {
-          stop();
-          setRefusalOpen(false);
-          move(next);
-        }}
-      />
       <Strip run={run} />
     </div>
   );
@@ -401,8 +276,13 @@ function Campaign({ run }: { run: RecordedRun }) {
 /** The refused claim of the run: who refused it, and the failed transaction on chain. */
 function Refusal(props: { run: RecordedRun; refusal: RecordedRefusal; onClose: () => void }) {
   const { run, refusal, onClose } = props;
+  const box = useRef<HTMLElement>(null);
+  // It opens beside the samples, which can end at the fold: bring it into view, no further.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+  }, []);
   return (
-    <aside className="refusal" role="status">
+    <aside className="refusal" role="status" ref={box}>
       <header>
         <strong>Refused</strong>
         <button type="button" onClick={onClose}>
@@ -613,31 +493,16 @@ function Strip({ run }: { run: RecordedRun }) {
   );
 }
 
-/** No run file in this build: the plates are drawn empty. */
+/** No run file in this build: the page says so, and the wallet steps still work. */
 function NoRun() {
-  const blank = ["", "", "", "", ""];
   return (
     <div className="stage norun">
-      <Plate kind="plain" name="Plain lock" sub="the leaver's reward" marks={blank} level={0}>
-        <div className="outlet" />
-      </Plate>
-      <div className="cap" aria-hidden="true" />
-      <Plate kind="ballast" name="Ballast" sub="the leaver's reward" marks={blank} level={0}>
-        <div className="outlet" />
-      </Plate>
-      <div className="pipe" aria-hidden="true">
-        <i className="flange a" />
-        <span className="glass" />
-        <i className="flange b" />
+      <div className="scene-card">
+        <p className="notice">
+          No recorded run in this build. <code>just replay</code> records one.
+        </p>
       </div>
-      <p className="notice">
-        No recorded run in this build. <code>just replay</code> records one.
-      </p>
       <aside className="side">
-        <div className="tank">
-          <h2>Back to the sponsor</h2>
-          <p>Empty until a run is recorded.</p>
-        </div>
         <div className="actions">
           <a className="btn primary" href="#run">
             Run it with your wallet

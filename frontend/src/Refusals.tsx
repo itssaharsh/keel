@@ -17,7 +17,7 @@ export function Refusals({ run }: { run: RecordedRun }) {
             const refusal = run.refusals[key];
             return (
               refusal && (
-                <li key={key}>
+                <li key={key} className="rise">
                   <h3>{action}</h3>
                   <p>
                     Refused by <b>{refusedBy(run, refusal)}</b>, in its{" "}

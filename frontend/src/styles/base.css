@@ -1,41 +1,60 @@
-/* Tokens: a ship's side. Blue topsides over an oxide-red hull, white paint for
-   the marks, a pale sea-fog canvas. Two type families; no raster images. */
+/* Tokens: money moving. A mint canvas that drifts; teal is the sponsor's money,
+   coral is what was paid to the depositor, ink holds the rest. Bricolage
+   Grotesque for figures and headings, Geist for reading, Geist Mono for hashes. */
 :root {
-  --canvas: oklch(96% 0.02 200);
-  --canvas-deep: oklch(91% 0.03 205);
-  --topsides: #1f3fa8;
-  --oxide: #8f2f22;
-  --paint: #f7f5ef;
-  --ink: #0e1a33;
-  --muted: #3b4863;
-  --line: rgba(14, 26, 51, 0.14);
-  --steel: linear-gradient(180deg, #eeebe3, #b9b5aa);
-  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
-  --body: "IBM Plex Sans", system-ui, sans-serif;
-  --r1: 0.6rem;
-  --r2: 1.4rem;
-  --r3: 2.2rem;
-  /* Mechanical motion: steady travel, and a stamp that speeds up into a hard stop. */
-  --stamp: cubic-bezier(0.6, 0, 1, 0.5);
+  --canvas: #edf7f2;
+  --canvas-2: #deefe7;
+  --surface: #ffffff;
+  --ink: #0c2a26;
+  --muted: #4a615d;
+  --faint: #8ea49f;
+  --line: rgba(12, 42, 38, 0.09);
+  --line-2: rgba(12, 42, 38, 0.17);
+  --teal: #0c9470;
+  --teal-hi: #2cc497;
+  --teal-deep: #05644c;
+  --teal-soft: #d3f2e5;
+  --coral: #f26441;
+  --coral-hi: #ff9c7c;
+  --coral-deep: #bf3e1b;
+  --coral-soft: #ffe4da;
+  --display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --body: "Geist", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+  --r1: 0.9rem;
+  --r2: 1.6rem;
+  --r3: 2.6rem;
+  /* One light, from above: a hairline on top, a tinted shadow below. */
+  --lift-1: 0 1px 1px rgba(10, 60, 48, 0.05), 0 0.5rem 1.4rem -0.7rem rgba(10, 70, 55, 0.24);
+  --lift-2: 0 1px 2px rgba(10, 60, 48, 0.06), 0 1.4rem 3.2rem -1.4rem rgba(10, 70, 55, 0.32);
+  --lift-3: 0 2px 4px rgba(10, 60, 48, 0.04), 0 2.8rem 6.4rem -2.6rem rgba(10, 70, 55, 0.4);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
   /* Small text follows the screen (see html) but stops shrinking here. */
   --t-xs: max(1.2rem, 11px);
-  --t-s: max(1.3rem, 12px);
+  --t-s: max(1.35rem, 12px);
   --t-m: max(1.5rem, 13px);
 }
 
-/* Both families ship with the page, in public/fonts with their licences: the
-   latin range, one file each for every weight used. */
+/* The families ship with the page, in public/fonts with their licences. */
 @font-face {
-  font-family: "Big Shoulders Display";
-  font-weight: 800 900;
+  font-family: "Bricolage Grotesque";
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
   font-display: swap;
-  src: url("/fonts/big-shoulders-display.woff2") format("woff2");
+  src: url("/fonts/bricolage-grotesque.woff2") format("woff2");
 }
 @font-face {
-  font-family: "IBM Plex Sans";
-  font-weight: 400 600;
+  font-family: "Geist";
+  font-weight: 100 900;
   font-display: swap;
-  src: url("/fonts/ibm-plex-sans.woff2") format("woff2");
+  src: url("/fonts/geist.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/geist-mono.woff2") format("woff2");
 }
 
 /* 1rem is 10px of the 1440x900 drawing. On a desktop the page scales with the
@@ -58,10 +77,30 @@ html {
 }
 body {
   margin: 0;
+  min-height: 100vh;
   background: var(--canvas);
   color: var(--ink);
-  font: 400 var(--t-m) / 1.45 var(--body);
+  font: 400 var(--t-m) / 1.5 var(--body);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+/* The canvas drifts: three soft lights moving slowly behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(36vmax 28vmax at 16% 14%, rgba(110, 222, 182, 0.5), transparent 70%),
+    radial-gradient(30vmax 24vmax at 86% 8%, rgba(255, 190, 160, 0.5), transparent 70%),
+    radial-gradient(40vmax 30vmax at 72% 86%, rgba(160, 210, 255, 0.42), transparent 70%);
+  animation: drift 30s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translate3d(3vmax, -2.5vmax, 0) rotate(7deg) scale(1.06);
+  }
 }
 h1,
 h2,
@@ -88,23 +127,21 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid var(--topsides);
+  outline: 2px solid var(--teal-deep);
   outline-offset: 2px;
 }
-/* On painted steel the ring is paint-white. */
-:is(.plate, .tank, .hull) :focus-visible {
-  outline-color: var(--paint);
+.tank :focus-visible {
+  outline-color: #fff;
 }
 
 .num {
   font-variant-numeric: tabular-nums lining-nums;
 }
 code {
-  font: inherit;
-  font-weight: 600;
-  padding: 0.1em 0.35em;
-  border-radius: 0.3em;
-  background: rgba(14, 26, 51, 0.08);
+  font: 500 0.92em var(--mono);
+  padding: 0.1em 0.4em;
+  border-radius: 0.4em;
+  background: rgba(12, 42, 38, 0.07);
 }
 .wrap {
   max-width: 144rem;
@@ -113,33 +150,28 @@ code {
 }
 .eyebrow {
   font: 600 var(--t-xs) / 1.3 var(--body);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }
-.raised {
-  font-family: var(--display);
-  font-weight: 900;
-  color: var(--paint);
-  text-shadow:
-    -1px -1px 0 rgba(255, 255, 255, 0.55),
-    1px 1px 0 rgba(0, 0, 0, 0.28),
-    2px 3px 0 rgba(0, 0, 0, 0.18),
-    3px 6px 10px rgba(0, 0, 0, 0.25);
-}
 
-/* ---------- buttons ---------- */
+/* ---------- buttons: lit from above, pressed in when pushed ---------- */
 .btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1.2rem;
-  height: 5.2rem;
-  padding: 0 2rem;
-  border-radius: var(--r1);
+  height: 5.4rem;
+  padding: 0 2.2rem;
+  border-radius: 1.4rem;
   font-weight: 600;
   font-size: max(1.6rem, 14px);
   text-decoration: none;
+  transition:
+    transform 0.18s var(--out),
+    box-shadow 0.18s var(--out),
+    background-color 0.18s;
 }
 .btn svg {
   flex: none;
@@ -148,42 +180,55 @@ code {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
+  transition: transform 0.25s var(--spring);
+}
+.btn:hover:not(:disabled) svg {
+  transform: translateX(0.4rem);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
 }
 .btn.primary {
-  background: var(--oxide) linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.08));
-  color: var(--paint);
+  background: var(--ink) linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0));
+  color: #fff;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 1px 2px rgba(60, 20, 14, 0.4),
-    0.8rem 1.6rem 2.8rem -1.2rem rgba(143, 47, 34, 0.6);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px rgba(12, 42, 38, 0.4),
+    0 1.4rem 2.8rem -1.4rem rgba(12, 42, 38, 0.7);
 }
 .btn.primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background-color: #123b35;
+  transform: translateY(-1px);
 }
 .btn.secondary {
-  background: var(--paint);
+  background: var(--surface);
   color: var(--ink);
   box-shadow:
-    inset 0 0 0 1.5px rgba(14, 26, 51, 0.22),
-    0.4rem 1rem 2rem -1.2rem rgba(24, 42, 120, 0.35);
+    inset 0 0 0 1.5px var(--line-2),
+    var(--lift-1);
 }
 .btn.secondary:hover:not(:disabled) {
   box-shadow:
-    inset 0 0 0 1.5px var(--topsides),
-    0.4rem 1rem 2rem -1.2rem rgba(24, 42, 120, 0.35);
+    inset 0 0 0 1.5px var(--teal),
+    var(--lift-2);
+  transform: translateY(-1px);
 }
-/* Not yet: flat, unpainted, and still read at a glance. */
+/* Not yet: flat, and still read at a glance. */
 .btn:disabled {
-  background: color-mix(in oklab, var(--ink) 9%, var(--canvas));
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1.5px rgba(14, 26, 51, 0.16);
+  background: rgba(12, 42, 38, 0.05);
+  color: var(--faint);
+  box-shadow: inset 0 0 0 1.5px var(--line);
 }
 .link {
-  color: var(--topsides);
+  color: var(--teal-deep);
   font-weight: 500;
   text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
   text-underline-offset: 0.3rem;
   text-align: left;
+}
+.link:hover {
+  text-decoration-color: currentColor;
 }
 
 /* ---------- a transaction: a link on preprod, a hash to copy on a devnet ---------- */
@@ -191,9 +236,13 @@ code {
   color: inherit;
   white-space: nowrap;
 }
+.tx > .num {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
 a.tx {
   text-underline-offset: 0.3rem;
-  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
 }
 a.tx:hover {
   text-decoration-color: currentColor;
@@ -205,12 +254,13 @@ a.tx:hover {
   height: 2.4rem;
   margin: -0.5rem 0 -0.5rem 0.1rem;
   vertical-align: middle;
-  border-radius: 0.4rem;
-  opacity: 0.75;
+  border-radius: 0.5rem;
+  opacity: 0.7;
 }
 .copy:hover,
 .copy[data-copied] {
   opacity: 1;
+  background: rgba(12, 42, 38, 0.06);
 }
 .copy svg {
   width: max(1.4rem, 12px);
@@ -220,10 +270,25 @@ a.tx:hover {
   stroke-width: 1.5;
 }
 
+/* Sections rise into place as they scroll in, where the browser can tie it to the scroll. */
+@supports (animation-timeline: view()) {
+  .rise {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(3rem);
+  }
+}
+
 @media (max-width: 1099px) {
   .wrap {
     max-width: 60rem;
-    padding: 0 2rem;
+    padding: 0 1.6rem;
   }
   .btn {
     height: 5rem;

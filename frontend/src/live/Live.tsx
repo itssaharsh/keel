@@ -338,7 +338,7 @@ export function Live() {
   return (
     <section className="run" id="run">
       <div className="wrap">
-        <header className="band-head">
+        <header className="band-head rise">
           <h2>Run it with your wallet</h2>
           <p>
             The same campaign in small, with your own key: a deposit, two rewards of{" "}
