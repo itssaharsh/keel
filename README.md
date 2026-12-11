@@ -2,7 +2,7 @@
 
 **Reward campaigns on Cardano that stop paying a depositor who leaves.**
 
-A sponsor (an exchange, a lending market, a treasury programme) pays depositors to keep liquidity in place for the length of a campaign. Paid through an ordinary vesting lock, a reward keeps vesting after the deposit behind it is gone. Ballast ties each reward to its deposit: the reward vests only while the depositor's position is open, and the part a leaver did not earn goes back to the sponsor.
+A sponsor (an exchange, a lending market, a treasury programme) pays depositors to keep liquidity in place for a campaign. Paid through a plain vesting lock, a reward keeps vesting after the deposit behind it is gone. Ballast ties each reward to its deposit: the reward vests only while the depositor's position is open, and the part a leaver did not earn goes back to the sponsor.
 
 One campaign on Cardano preprod, paid both ways: 1,000 ADA of reward for each of two depositors of 100 ADA. One of them claims at half time and withdraws 386 seconds into the 600-second campaign.
 
@@ -15,7 +15,7 @@ One campaign on Cardano preprod, paid both ways: 1,000 ADA of reward for each of
 
 Cost per ADA-day kept is what the sponsor spent (rewards paid plus Ballast's fees) divided by each deposit times the days it stayed. A ten-minute campaign makes it large; read the columns against each other.
 
-Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/25b1c9aadd1fae025b3a7ee0402dad6a896576e6cf93e314269ec69fec04fefb), [withdrawal](https://preprod.cardanoscan.io/transaction/d8b11e6d226e352fa990499eac220d408b541edad2bc1b3b24b5b6c4a94d8660), the [claim Ballast refused](https://preprod.cardanoscan.io/transaction/8ee863b84c37a6217020dde81b99342d4fe7022909511f06a64ea829948db4a2) after it, and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/5a14e26767b6439ee193cfe9d8d62d8862136b12a4099beea3b95d2d1507a5ff). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). Watch it on [the page](https://ballast-pi-eight.vercel.app); play it again with `just replay 600 180` (see *Run it*).
+Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/25b1c9aadd1fae025b3a7ee0402dad6a896576e6cf93e314269ec69fec04fefb), [withdrawal](https://preprod.cardanoscan.io/transaction/d8b11e6d226e352fa990499eac220d408b541edad2bc1b3b24b5b6c4a94d8660), the [claim Ballast refused](https://preprod.cardanoscan.io/transaction/8ee863b84c37a6217020dde81b99342d4fe7022909511f06a64ea829948db4a2) after it, and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/5a14e26767b6439ee193cfe9d8d62d8862136b12a4099beea3b95d2d1507a5ff). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). Watch it, or run it with a preprod wallet, on [the page](https://ballast-pi-eight.vercel.app); replay it with `just replay 600 180`.
 
 ## Deployed on preprod
 
@@ -31,9 +31,9 @@ Settings was launched in [`cb2dd08d…0a10`](https://preprod.cardanoscan.io/tran
 
 - The organisers' kickoff deck, under "Build where Cardano DeFi is short.", lists "Vested reward campaigns" first, in the category "Incentives & points · 28.8", built from the library's "Vesting · Event-triggered assets" ([deck](https://alwaystrue.io/hackathon/kickoff)).
 - AlphaGrowth's *Cardano DeFi Ecosystem Audit* (18 September 2026) scores incentive infrastructure 28.8 "against 90 for Ethereum and 37.5 for Sui", and finds that "the count of independent campaign and attribution engines on the chain is zero" (p. 12 of the [PDF](https://ipfs.io/ipfs/bafybeibw2hkvqy7bjb3j2rvirhexgf42prquwm4ci4qpcjk2zox7n3axpa)).
-- The [Cardano PRIME page](https://alphagrowth.io/cardano-prime) budgets "LP Incentives / $4.32M / ₳27.0M" and lists "Post-incentive TVL exodus (cliff risk)" as a risk of medium likelihood and high impact. Its treasury withdrawal of 120,000,000 ada was enacted in epoch 650 (governance action `gov_action122wue2k65qq8gmpz795z2axt8apka6ay6xt3pwg8jxj5yfkujmtsqvlfpu7`).
+- The [Cardano PRIME page](https://alphagrowth.io/cardano-prime) budgets "LP Incentives / $4.32M / ₳27.0M". Its treasury withdrawal of 120,000,000 ada was enacted in epoch 650 (governance action `gov_action122wue2k65qq8gmpz795z2axt8apka6ay6xt3pwg8jxj5yfkujmtsqvlfpu7`).
 
-A plain vesting lock answers "pay this out over time". It cannot answer "and stop if they leave", because the lock knows nothing about the deposit. That is the one thing Ballast adds.
+A plain vesting lock answers "pay this out over time". It cannot answer "and stop if they leave", because the lock knows nothing about the deposit. Ballast ties it to the deposit itself, with no oracle or attester.
 
 ## How it works
 
