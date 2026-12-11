@@ -17,7 +17,21 @@
     <link rel="preload" href="/fonts/ibm-plex-sans.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app loads, and to readers that run no JavaScript. -->
+      <main style="max-width: 44rem; margin: 4rem auto; padding: 0 1.5rem; font-family: system-ui, sans-serif; line-height: 1.5">
+        <h1>Ballast</h1>
+        <p>
+          Reward campaigns on Cardano that stop paying a depositor who leaves. In one campaign on Cardano preprod, a
+          depositor who left early was paid 500 of a 1,000 ADA reward and the sponsor got 450 ADA back. Through a plain
+          vesting lock the same depositor was paid all 1,000 and the sponsor got nothing back.
+        </p>
+        <p>
+          This page replays that campaign and runs the same steps with a preprod wallet; it needs JavaScript. The code,
+          the numbers and their transactions: <a href="https://github.com/itssaharsh/keel">github.com/itssaharsh/keel</a>.
+        </p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -8,12 +8,12 @@ One campaign on Cardano preprod, paid both ways: 1,000 ADA of reward for each of
 
 | | Plain vesting lock | Ballast |
 |---|---:|---:|
-| Paid to the depositor who stayed | 1,000 ADA | 1,000 ADA |
-| Paid to the depositor who left | 1,000 ADA | 500 ADA |
+| Claimed by the depositor who stayed | 1,000 ADA | 1,000 ADA |
+| Claimed by the depositor who left | 1,000 ADA | 500 ADA |
 | **Back to the sponsor**, after Ballast's 50 ADA return fee | **0 ADA** | **450 ADA** |
 | **Sponsor's cost per ADA-day of deposit kept**, fees included | **1,781 ADA** | **1,381 ADA, 23% less** |
 
-Cost per ADA-day kept is what the sponsor spent (rewards paid plus Ballast's return fee) divided by each deposit times the days it stayed. A ten-minute campaign makes it large; compare the columns.
+Cost per ADA-day kept: the sponsor's spend over deposit-days bought. An emissions farm also stops paying a leaver, but its emission goes to the stayers; Ballast returns the unearned share to the sponsor.
 
 Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/5d69887e853b4c847943dd03bc851bfa48661a52c36d0213c2daacef04a54470), [withdrawal](https://preprod.cardanoscan.io/transaction/733cbb6563392e33e1ee172d546c9efd8ae483f1d1d17248efb5c17e2268a2f6), the [claim Ballast refused](https://preprod.cardanoscan.io/transaction/1ff6e7e67ef6d663a739963f084a67577afcb3f041368944bf06372c11129b1a) after it, and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/81215fd8b2811b12e5a5cdaf00da4e786374622649fb6ae10137fc270fabc2a2). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). Watch it, or run it with a preprod wallet, on [the page](https://ballast-pi-eight.vercel.app); replay it with `just replay 600 180`.
 
@@ -103,7 +103,7 @@ Each of these is attempted with a real transaction during the devnet campaign ([
 - **Unclaimed rewards at recovery.** A depositor has until the recovery time (campaign end plus the grace period) to claim. From then on the sponsor's recovery takes whatever the lock still holds, vested or not. This is the library's rule and Ballast keeps it; until the sponsor actually recovers, a late claim still works. Tested on the devnet: "after the grace period the sponsor's recovery takes a reward nobody claimed".
 - **Nothing can hold a depositor's money.** The pause flag stops new deposits only. Withdrawing needs the owner's signature and nothing else; claiming reads no flag (`withdraw_cannot_be_paused`, `claim_cannot_be_paused`).
 - **A leaver's remainder waits for the recovery time.** The library has no early cancel, so a depositor who leaves in the first minute ties up the rest of that lock until then. A sponsor bounds this by funding in periods: one lock per position per period, renewed only for positions still open.
-- **Fees.** 10% of the reward ADA a sponsor takes back, and 0.5% of the reward ADA a claim takes out of a lock, paid by the claimer. In the campaign above that is 50 of the 500 ADA recovered and 7.5 ADA on claims, so of the 500 ADA a plain lock would have paid to someone who had left, the sponsor gets 450 back. **The validator enforces both:** Ballast is the lock's locker, and it approves a claim or a recovery only if the transaction pays the treasury key, a parameter of the script, a tenth of the ADA in every lock it takes back plus a two-hundredth of what its claims take out, at that key's own address with no stake part. A lock built to avoid this (the sponsor's own key as locker) never pays out. The return fee is the price of a recovery: a sponsor that funds a lock for a position of its own is paid by claim like any depositor, which moves its own money and gains it nothing.
+- **Fees.** 10% of the reward ADA a sponsor takes back, and 0.5% of the reward ADA a claim takes out of a lock, paid by the claimer. In the campaign above that is 50 of the 500 ADA recovered and 7.5 ADA on claims, so of the 500 ADA a plain lock would have paid to someone who had left, the sponsor gets 450 back. **The validator enforces both:** Ballast is the lock's locker, and it approves a claim or a recovery only if the transaction pays the treasury key, a parameter of the script, a tenth of the ADA in every lock it takes back plus a two-hundredth of what its claims take out, at that key's own address with no stake part. A lock built to avoid this (the sponsor's own key as locker) never pays out. The return fee is the price of a recovery: a sponsor that funds a lock for a position of its own is paid by claim like any depositor, which moves its own money and gains it nothing. Both fees count ADA only: rewards in another token would pay fees only on the ADA in the lock, so rewards are ADA in this version.
 
 ## Run it
 

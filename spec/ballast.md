@@ -307,6 +307,9 @@ block records the refusal on chain.
   same transaction (another Ballast instance with the same treasury) would
   count the same output. Only the
   operator's own income can be affected.
+- **Fees count ADA only.** `returned` and `claimed` add up lovelace. A lock
+  whose reward is another token pays fees only on the ADA it holds; nothing on
+  chain makes a reward ADA. Only the operator's income is affected.
 - **The ADA floor of a lock is not on the schedule.** `fund` keeps at least
   2.5 ADA in a lock, the ledger's minimum for it with room to spare. For a
   reward smaller than that, the difference can be taken with the first claim.
