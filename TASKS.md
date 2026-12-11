@@ -44,6 +44,7 @@ Times are IST (UTC+5:30).
 - [x] **Sat 12 Dec 04:30** judge panel round 1 on the packet updated with the preprod run (shortlist 4/6; fixes: hosted wallet tab, enforced claim fee, README uniqueness claim)
 - [x] hosted page runs the wallet steps (Vercel, key server-side, `f52615b`)
 - [ ] his Eternl run of the seven steps on the hosted page, after the redeploy; tx ids in the README
+- [x] page restyle, his ask (12 Dec 03:40 IST, `c37e8e4`, redeployed): animated money-flow first screen, light look, live steps unchanged
 - [x] panel round 2 (12 Dec 02:00 IST): shortlist 5/6, finalist 4/6; fixes in `1f96c42`
 
 ## Before every checkpoint
