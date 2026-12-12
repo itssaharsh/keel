@@ -21,7 +21,7 @@ export function Scrubber(props: {
       : t >= at.end
         ? "grace period"
         : t >= at.left
-          ? "deposit gone"
+          ? "deposit withdrawn"
           : t >= at.claimed
             ? "leaver has claimed"
             : "deposit in place";

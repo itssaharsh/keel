@@ -34,7 +34,7 @@
   gap: 1.6rem;
   padding: 2.4rem;
   border-radius: var(--r3);
-  background: rgba(255, 255, 255, 0.86);
+  background: linear-gradient(180deg, #f8fdfb, #e4f3ec);
   backdrop-filter: blur(12px);
   box-shadow:
     inset 0 1px 0 #fff,
@@ -75,9 +75,10 @@
     linear-gradient(90deg, var(--teal-hi), var(--teal));
   animation: stripes 1.6s linear infinite;
 }
-/* Not funded yet: an empty track. */
+/* Not funded yet: the track as an outline, waiting to be filled. */
 .plate:has(.idle) .bar {
-  background: var(--canvas-2);
+  background: none;
+  border: 1.5px dashed rgba(12, 42, 38, 0.24);
   animation: none;
 }
 .plate .fill {
@@ -188,7 +189,7 @@
 .idle strong {
   display: block;
   font: 700 1.5rem / 1.3 var(--display);
-  color: var(--faint);
+  color: var(--muted);
 }
 .idle span {
   font-size: var(--t-xs);
@@ -254,7 +255,7 @@
   bottom: 0.6rem;
   width: 2px;
   border-radius: 2px;
-  background: var(--line-2);
+  background: rgba(12, 42, 38, 0.24);
 }
 .rail li.done::before {
   background: linear-gradient(180deg, var(--teal), var(--teal-hi));
@@ -276,7 +277,7 @@
     inset 0 0 0 2px var(--line-2),
     var(--lift-1);
   font: 800 1.7rem / 1 var(--display);
-  color: var(--faint);
+  color: var(--muted);
 }
 .rail .live .no {
   background: var(--ink);
@@ -313,7 +314,8 @@
   letter-spacing: -0.015em;
 }
 .rail .upcoming h3 {
-  color: var(--faint);
+  color: var(--ink);
+  opacity: 0.72;
 }
 .rail p {
   margin-top: 0.6rem;
@@ -321,7 +323,8 @@
   color: var(--muted);
 }
 .rail .upcoming p {
-  color: var(--faint);
+  color: var(--muted);
+  opacity: 0.85;
 }
 .rail p b {
   color: var(--ink);
@@ -428,13 +431,14 @@
 .hazards li {
   position: relative;
   counter-increment: hazard;
-  padding: 1.8rem 2rem 1.8rem 9.6rem;
+  padding: 2rem 14rem 2rem 7.8rem;
   border-radius: var(--r2);
   background: var(--surface);
   box-shadow:
     0 0 0 1px var(--line),
     var(--lift-1);
-  overflow: hidden;
+  /* The stamp starts large; clip, not hidden, so the scroll still drives it. */
+  overflow: clip;
   transition:
     transform 0.25s var(--out),
     box-shadow 0.25s var(--out);
@@ -445,65 +449,54 @@
     0 0 0 1px var(--line-2),
     var(--lift-2);
 }
-/* Each refusal plays small: an action thrown at the wall, and bounced. */
+/* The list numbers itself, in the figures' face. */
 .hazards li::before {
-  content: "";
+  content: counter(hazard, decimal-leading-zero);
   position: absolute;
-  left: 6.4rem;
-  top: 50%;
-  width: 0.5rem;
-  height: 3.6rem;
-  margin-top: -1.8rem;
-  border-radius: 0.3rem;
-  background: var(--teal);
+  left: 2.2rem;
+  top: 1.9rem;
+  font: 800 2.6rem / 1 var(--display);
+  letter-spacing: -0.03em;
+  color: var(--teal-deep);
+  opacity: 0.5;
 }
+/* Each one stamped, like the claim that bounced off the valve above. */
 .hazards li::after {
-  content: "";
+  content: "Refused" / "";
   position: absolute;
-  left: 1.8rem;
-  top: 50%;
-  width: 1.2rem;
-  height: 1.2rem;
-  margin-top: -0.6rem;
-  border-radius: 50%;
-  background: var(--coral);
-  box-shadow: 0 0.2rem 0.6rem rgba(191, 62, 27, 0.4);
-  animation: bounce 2.6s var(--out) infinite;
-  animation-delay: calc(var(--i, 0) * -0.26s);
+  right: 2.2rem;
+  top: 1.8rem;
+  padding: 0.5rem 1.1rem 0.4rem;
+  border: 2px solid var(--coral);
+  border-radius: 0.7rem;
+  background: rgba(255, 228, 218, 0.6);
+  color: var(--coral-deep);
+  font: 800 1.3rem / 1.2 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-5deg);
 }
-.hazards li:nth-child(2) { --i: 1; }
-.hazards li:nth-child(3) { --i: 2; }
-.hazards li:nth-child(4) { --i: 3; }
-.hazards li:nth-child(5) { --i: 4; }
-.hazards li:nth-child(6) { --i: 5; }
-.hazards li:nth-child(7) { --i: 6; }
-.hazards li:nth-child(8) { --i: 7; }
-.hazards li:nth-child(9) { --i: 8; }
-.hazards li:nth-child(10) { --i: 9; }
-@keyframes bounce {
-  0% {
-    transform: translateX(0);
-    animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+@supports (animation-timeline: view()) {
+  .hazards li::after {
+    animation: stamp-in linear both;
+    animation-timeline: view();
+    animation-range: entry 40% entry 100%;
   }
-  32% {
-    transform: translateX(3.6rem) scaleX(0.7);
-    animation-timing-function: var(--out);
+}
+@keyframes stamp-in {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-16deg);
   }
-  60%,
-  100% {
-    transform: translateX(0);
+  70% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-4deg);
   }
 }
 .hazards h3 {
   font: 700 1.8rem / 1.3 var(--display);
   letter-spacing: -0.01em;
-}
-.hazards h3::before {
-  content: counter(hazard, decimal-leading-zero);
-  display: block;
-  margin-bottom: 0.2rem;
-  font: 500 var(--t-xs) / 1.3 var(--mono);
-  color: var(--faint);
 }
 .hazards p {
   margin-top: 0.5rem;
@@ -593,27 +586,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .hazards li {
-    padding: 1.6rem 1.6rem 1.6rem 8.4rem;
+    padding: 1.6rem 1.6rem 1.6rem 6rem;
   }
   .hazards li::before {
-    left: 5.6rem;
+    left: 1.6rem;
+    top: 1.7rem;
+    font-size: 2.2rem;
   }
   .hazards li::after {
-    left: 1.4rem;
+    top: 1.5rem;
+    right: 1.4rem;
+    font-size: 1.1rem;
   }
-  @keyframes bounce {
-    0% {
-      transform: translateX(0);
-      animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
-    }
-    32% {
-      transform: translateX(3.2rem) scaleX(0.7);
-      animation-timing-function: var(--out);
-    }
-    60%,
-    100% {
-      transform: translateX(0);
-    }
+  .hazards h3 {
+    padding-right: 8.6rem;
   }
   .foot dl {
     grid-template-columns: minmax(0, 1fr);

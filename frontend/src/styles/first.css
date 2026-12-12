@@ -77,7 +77,7 @@
   }
 }
 .lede {
-  max-width: 72rem;
+  max-width: 88rem;
   font-size: max(1.8rem, 15px);
   line-height: 1.45;
   color: var(--muted);
@@ -110,9 +110,10 @@
   position: relative;
   padding: 2.6rem 3rem 1.4rem;
   border-radius: var(--r3);
+  /* A tinted table under white cards and glass, so they stand off it. */
   background:
-    radial-gradient(circle at 1px 1px, rgba(12, 42, 38, 0.11) 1px, transparent 1.4px) 0 0 / 2.2rem 2.2rem,
-    rgba(255, 255, 255, 0.88);
+    radial-gradient(circle at 1px 1px, rgba(12, 42, 38, 0.1) 1px, transparent 1.4px) 0 0 / 2.2rem 2.2rem,
+    linear-gradient(180deg, #f8fdfb, #e4f3ec);
   backdrop-filter: blur(12px);
   box-shadow:
     inset 0 1px 0 #fff,
@@ -292,9 +293,9 @@
   font: inherit;
 }
 .sub {
-  font-size: var(--t-xs);
+  font-size: var(--t-s);
   line-height: 1.35;
-  color: var(--muted);
+  color: #34504a;
 }
 .sponsor {
   grid-area: sp;
@@ -342,11 +343,28 @@
 /* A lock: glass, with the reward as water in it. The coral top is what the
    schedule has released to the depositor and they have not claimed. */
 .vessel {
+  --glass-w: 9.6rem;
+  --glass-h: 9.8rem;
+  --shackle-h: 3.4rem;
+  --shackle-in: 1.6rem;
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+/* The lock stands on the table: a soft shadow where its foot meets it. */
+.vessel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--shackle-h) - var(--shackle-in) + var(--glass-h) - 0.9rem);
+  left: 50%;
+  width: calc(var(--glass-w) * 1.25);
+  height: 1.8rem;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(5, 80, 60, 0.28), transparent);
 }
 .v-name {
   margin-top: 0.9rem;
@@ -357,33 +375,51 @@
 .vessel.vb {
   grid-area: vb;
 }
+/* Steel: lit from above, darker where it bends away. */
 .shackle {
-  width: 5.8rem;
-  height: 3.4rem;
-  margin-bottom: -1.6rem;
-  border: 0.75rem solid #c9d8d3;
+  width: calc(var(--glass-w) * 0.6);
+  height: var(--shackle-h);
+  margin-bottom: calc(var(--shackle-in) * -1);
+  border: calc(var(--glass-w) * 0.078) solid #a3b9b2;
   border-bottom: 0;
   border-radius: 3rem 3rem 0 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    0 -1px 0 rgba(255, 255, 255, 0.9);
 }
 .glass {
   position: relative;
-  width: 9.6rem;
-  height: 9.8rem;
+  width: var(--glass-w);
+  height: var(--glass-h);
   overflow: hidden;
   border-radius: 1.8rem 1.8rem 2.6rem 2.6rem;
   background:
-    linear-gradient(90deg, transparent 72%, rgba(12, 42, 38, 0.13) 72%, rgba(12, 42, 38, 0.13) 86%, transparent 86%)
+    linear-gradient(90deg, transparent 72%, rgba(12, 42, 38, 0.2) 72%, rgba(12, 42, 38, 0.2) 86%, transparent 86%)
       0 25% / 100% 2px no-repeat,
-    linear-gradient(90deg, transparent 72%, rgba(12, 42, 38, 0.13) 72%, rgba(12, 42, 38, 0.13) 86%, transparent 86%)
+    linear-gradient(90deg, transparent 72%, rgba(12, 42, 38, 0.2) 72%, rgba(12, 42, 38, 0.2) 86%, transparent 86%)
       0 50% / 100% 2px no-repeat,
-    linear-gradient(90deg, transparent 72%, rgba(12, 42, 38, 0.13) 72%, rgba(12, 42, 38, 0.13) 86%, transparent 86%)
+    linear-gradient(90deg, transparent 72%, rgba(12, 42, 38, 0.2) 72%, rgba(12, 42, 38, 0.2) 86%, transparent 86%)
       0 75% / 100% 2px no-repeat,
-    linear-gradient(180deg, #ffffff, #e9f6f0);
+    radial-gradient(120% 55% at 50% 0%, rgba(255, 255, 255, 0.95), transparent 70%),
+    linear-gradient(180deg, #fbfefd, #cfeadf);
   box-shadow:
-    inset 0 0 0 1.5px var(--line-2),
+    inset 0 0 0 2px rgba(12, 42, 38, 0.16),
+    inset 0 -1.6rem 2rem -1.4rem rgba(5, 100, 76, 0.3),
     inset 0 2px 0 #fff,
     var(--lift-2);
+}
+/* A keyhole, behind the water: an empty lock still reads as a lock. */
+.glass::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 26%;
+  height: 34%;
+  translate: -50% -50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 30'%3E%3Ccircle cx='10' cy='9' r='7' fill='%230c2a26'/%3E%3Cpath d='M6.5 13h7l2.5 15H4z' fill='%230c2a26'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  opacity: 0.16;
 }
 /* The sheen of the glass, on top of the water. */
 .glass::after {
@@ -455,8 +491,8 @@
   letter-spacing: -0.01em;
 }
 .v-name span {
-  font-size: var(--t-xs);
-  color: var(--muted);
+  font-size: var(--t-s);
+  color: #34504a;
 }
 .vessel.unpaid .v-name span {
   color: var(--teal-deep);
@@ -1236,21 +1272,19 @@
     font-size: 2.6rem;
   }
   .wallet .sub {
-    font-size: 1.1rem;
+    font-size: 1.2rem;
   }
   .wallet .amount small {
     font-size: 1.1rem;
   }
-  .glass {
-    width: 6.6rem;
-    height: 7rem;
-    border-radius: 1.4rem 1.4rem 2rem 2rem;
+  .vessel {
+    --glass-w: 6.6rem;
+    --glass-h: 7rem;
+    --shackle-h: 2.6rem;
+    --shackle-in: 1.2rem;
   }
-  .shackle {
-    width: 4rem;
-    height: 2.6rem;
-    margin-bottom: -1.2rem;
-    border-width: 0.55rem;
+  .glass {
+    border-radius: 1.4rem 1.4rem 2rem 2rem;
   }
   .scene-head .eyebrow {
     font-size: 1.1rem;
@@ -1259,7 +1293,7 @@
     font-size: 1.4rem;
   }
   .v-name span {
-    font-size: 1.1rem;
+    font-size: 1.2rem;
   }
   .valve {
     width: 4.8rem;

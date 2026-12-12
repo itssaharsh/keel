@@ -80,8 +80,9 @@ export function First({ run }: { run: RecordedRun | null }) {
             reward came back?
           </h1>
           <p className="lede">
-            <b>Ballast:</b> reward campaigns on Cardano that stop paying a depositor who leaves. One
-            campaign, paid both ways.
+            <b>Ballast</b> is a reward lock for Cardano projects that pay people to keep a deposit in
+            place. A depositor who leaves stops being paid, and the unpaid reward goes back to the
+            sponsor.
           </p>
         </div>
         {run ? <Campaign run={run} /> : <NoRun />}
@@ -208,7 +209,7 @@ function Campaign({ run }: { run: RecordedRun }) {
       <aside className="side">
         <div className="tank">
           {flows > 0 && <i className="land" key={flows} aria-hidden="true" />}
-          <h2>Back to the sponsor</h2>
+          <h2>Came back to the sponsor</h2>
           <p className="back num">
             {ada(final.back)}
             <small>ADA</small>
