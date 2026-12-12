@@ -10,8 +10,13 @@ Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted
 |---|---|---|
 | Hacking opens | Thu 10 Dec 2026 12:00 | Thu 10 Dec 17:30 |
 | Kickoff form closes | Thu 10 Dec 23:59 | Fri 11 Dec 05:29 |
-| Final submission | Sun 13 Dec 18:00 | Sun 13 Dec 23:30 |
-| Pitch deck | Tue 15 Dec 18:00 | Tue 15 Dec 23:30 |
+| His code stop (was 15:00 IST) | Sun 13 Dec 15:30 | Sun 13 Dec 21:00 |
+| Tag `freeze-2026-12-13` pushed | Sun 13 Dec 16:30 | Sun 13 Dec 22:00 |
+| Code freeze: after it only `pitch/` changes, each commit checked with `git show --stat` | Sun 13 Dec 18:00 | Sun 13 Dec 23:30 |
+| Judges pre-evaluate | Mon 14 Dec | Mon 14 Dec |
+| Last pitch PDF upload that counts (rule 10; the only change after the freeze) | Tue 15 Dec 18:00 | Tue 15 Dec 23:30 |
+| Final form closes (he fills it on 14 Dec, with the freeze commit) | Tue 15 Dec 23:59 | Wed 16 Dec 05:29 |
+| Live round, a shortlist of 10 to 30 teams: 10 min on value and business, 10 min Q&A | Tue 15 Dec | Tue 15 Dec |
 
 ## Decisions
 
@@ -48,9 +53,10 @@ Cardano DevX Hackathon (alwaystrue, sponsored by Input Output). Rules are quoted
 
 | Provider | Resource | Balance or cost | Expires | Decision |
 |---|---|---|---|---|
-| AWS (ap-south-1) | one EC2 `t3a.xlarge`, 40 GB gp3, tagged `project=devex` | on-demand, paid from existing credits; stopped when no job runs | terminated after the pitch deadline, 15 Dec | builds and tests only |
+| AWS (ap-south-1) | one EC2 `t3a.xlarge`, 40 GB gp3, tagged `project=devex` | on-demand, paid from existing credits; stopped when no job runs | terminated at teardown, after submission | builds and tests only |
 | AWS Budgets | budget `devex-alerts` | emails at $25 and at $50 of actual spend; notifies only | 1 Jan 2027 | keep until teardown |
-| AWS | key pair `devex`, security group `devex-ssh` (SSH from one address) | free | deleted at teardown | access to the instance |
+| AWS | key pair `devex`, security group `devex-ssh` (`sg-0aecfdeee92cb3221`) | free | deleted at teardown | access to the instance |
+| AWS | its one inbound rule: TCP 22 from the builder laptop's current address as a /32, nothing else (never 0.0.0.0/0). Added 13 Dec 02:50 IST at his yes; the rule for the laptop's old address was removed then. The address is kept out of this public file. | free | removed at teardown, after submission | SSH for the box steps |
 | GitHub | this public repository | free | none | judged repository |
 | Demeter | preprod Blockfrost-compatible endpoint (`DEMETER_API_KEY`) | free tier, 5 requests a second | account not created yet; free tier needs enrolment to run past 30 days | chosen preprod provider |
 | Blockfrost | preprod project (`BLOCKFROST_PROJECT_ID`) | free plan | not set up yet | second provider for the frontend |
@@ -75,6 +81,8 @@ Keys live in environment files outside the repository (`off-chain/.env.local` on
 
 13 Dec, 02:30 IST: work after the freeze at his direction ("the ui still looks bad, fix it a bit; see why each judge wouldn't make it first and fix those things"; P5, logged in HACKATHON_MEMORY E). Page (`15a4bc0`, redeployed, foldcheck PASS at 1440 and 390, no console errors, key in 0 shipped files): the lede says what Ballast is, for whom and what happens to a leaver; the result card reads "Came back to the sponsor"; tinted scene and your-run panels; locks with a keyhole and a floor shadow; darker captions and upcoming steps; each refusal numbered and stamped as it scrolls in. Docs (`caabfaa`): README first screen sets Ballast against a farm and a snapshot payout (still 266 words); measured cost to run (a Ballast lock is 292 bytes in `dddf4de9…c58a`, about 55 to a transaction, about 0.016 ADA a lock; a claim about 0.52 ADA); reservation at deposit named the next build in README, spec and pitch (pitch roadmap now puts it before the audit; pages 4, 10 and 12 changed, re-rendered locally with `design-ballast/pitch/render.py`, self-check clean, 12 pages). Pilot message drafted for him in `panel/devex/pilot-message.md` (not sent). The build instance was started, but SSH timed out: the security group allows port 22 only from the laptop's old IP, and the laptop's IP has changed. Adding a rule was refused by the permission check, so the instance was stopped again at 02:00 IST. The hosted-page wallet run, the fresh-clone build and test, and his re-record all wait on that.
 
-Next: he either allows SSH from the laptop's new IP or opens it himself, then: fresh-clone `CARDANO_INIT_REQUIRE_DEVNET=1 just build && just test` on the box (due Sun 15:00), his frozen re-record (expect 79 + 32). His Eternl run of the seven steps on the hosted page, with the hashes into the README (the technical judge's change toward first); or fund the throwaway key in the Playwright tab (address in TASKS) from the faucet and I run them. Two timed rehearsals; signed-out pass; final commit SHA to him; he sends the pilot message if he wants.
+13 Dec, 03:15 IST: his decisions of 02:45 IST applied. SSH: the security group's one rule now admits only the laptop's current /32; the old rule is removed (inventory above). Fresh clone of `72b9f53` on the box: `CARDANO_INIT_REQUIRE_DEVNET=1 just build && just test` exit 0 in 6 min (79 Aiken checks; off-chain 32 of 32 on the devnet, 19 of them devnet tests; page 11 of 11). Frozen baseline NOT re-recorded: the baseline is `06c187f` (all five recorded hashes match it), and only `29f18ce` changed frozen files since. Aiken 67 to 79 (12 added, none removed, no `fail` marker changed); off-chain 32 to 32 cases, but 4 assertions on the removed funding fee were replaced by 6 on the claim fee (`contract.test.ts` 3 to 4, `contract.integration.test.ts` 1 to 2); `ballast.ak` outside its tests: two comments. Not "tests added only", so it waits for his call; the proof is kept outside the repository. `dd0bf17`: LICENSE (Apache-2.0, the license of cardano-init, the contracts-library and its Aiken package) and a README line; README and pitch page 12 say the audit follows the reservation, so it reviews the final design (pitch re-rendered, self-check clean). Submission rules 1 to 10 in RULES.md checked against `dd0bf17`: all met (repository created 10 Dec 13:59 UTC and public; first commit the cardano-init scaffold; `just build` and `just test` with the devnet tests; preprod scripts in the README; `just frontend` with `.env.example` and a Blockfrost key; pitch PDF). At the freeze only the delta needs a recheck. The pilot message stays unsent until he reviews it.
 
-Risks: the contracts library is an unaudited preview; operator tADA is down to about 900 (one more replay needs a faucet top-up); the build instance is stopped and its security group admits SSH only from the laptop's old IP, so the box steps need a rule for its new IP first; its own IP also changes on each start.
+Next: his call on the re-record (on a yes: start the box, put its new IP in `.prod-build/remote.sh`, rsync, `frozen.py record`, then note it here). His Eternl "Your transactions" hashes by 20:00 IST, each linked to a preprod explorer on the README's first screen. README and page final pass and the RULES.md line-by-line check; tag `freeze-2026-12-13` pushed by 22:00 IST, its hash and UTC time recorded here. After 23:30 IST only `pitch/` changes, each commit checked with `git show --stat`. Then the PDF and the talk.
+
+Risks: the contracts library is an unaudited preview; operator tADA is down to about 900 (one more replay needs a faucet top-up); if the laptop's address changes again, the box steps need a new rule (his yes); the box's own IP changes on each start.

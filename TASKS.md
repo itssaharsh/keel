@@ -16,10 +16,15 @@ Times are IST (UTC+5:30).
 - [x] **Fri 11 Dec 11:00** gate: the devnet test "claim refused after withdraw" is green, driven through the library's `claimParts` with our script as the lock's beneficiary (green Thu 10 Dec 20:55; the Signoff fallback is not needed)
 - [x] **Sat 12 Dec 04:30** validators complete and tested; deployed to preprod; addresses and policy IDs in the README (11 Dec; redeployed with the claim fee, see below)
 - [ ] **Sat 12 Dec 13:00** findings and feature freeze (moved from 22:00 on 11 Dec, B8; after it, submission work only); README, threat model and replay command done; `just frontend` runs against preprod; pitch PDF drafted in `pitch/` (it must be in the final commit)
-- [ ] **Sun 13 Dec 15:00** fresh-clone `just build` and `just test` green; rules in RULES.md checked line by line against the final commit
-- [ ] **Sun 13 Dec 17:30** final form submitted with the final commit hash (hard deadline 23:30)
-- [ ] **Sun 13 Dec 17:30** pitch PDF in the final commit (who pays, how it earns and when it covers costs, why now)
-- [ ] **Tue 15 Dec 23:30** last moment a changed pitch PDF is accepted
+- [x] **Sun 13 Dec 15:00** fresh-clone `CARDANO_INIT_REQUIRE_DEVNET=1 just build && just test` green (13 Dec 02:54 IST, `72b9f53`, exit 0: 79 Aiken checks, 32 off-chain with 19 on the devnet, 11 page tests)
+- [x] pitch PDF in the repository (`pitch/ballast.pdf`: who pays, how it earns and when it covers costs, why now)
+- [ ] **Sun 13 Dec 20:00 IST** his Eternl "Your transactions" hashes, each linked to a preprod explorer on the README's first screen
+- [ ] **Sun 13 Dec 21:00 IST** his code stop (moved from 15:00); rules in RULES.md checked line by line against the freeze commit
+- [ ] **Sun 13 Dec 22:00 IST** tag `freeze-2026-12-13` pushed; its hash and UTC time in PROJECT_MEMORY.md
+- [ ] **Sun 13 Dec 23:30 IST** code freeze: after it, commits only under `pitch/`, each checked with `git show --stat`
+- [ ] **Mon 14 Dec** he fills the final form with the freeze commit (it closes Wed 16 Dec 05:29 IST); judges pre-evaluate
+- [ ] **Tue 15 Dec** live round if shortlisted (10 to 30 teams): 10 min on value and business, 10 min Q&A
+- [ ] **Tue 15 Dec 23:30 IST** last moment a changed pitch PDF counts (rule 10)
 
 ## Build order
 
@@ -43,11 +48,13 @@ Times are IST (UTC+5:30).
 - [x] claim fee (his yes, 11 Dec 23:30; redeployed and replayed on preprod 12 Dec 00:55, `9c1b285f…84e4`; only the frozen re-record by him is left): 0.5% of what a claim takes out of a Ballast lock, enforced in the validator with the return fee; funding fee removed. 79 Aiken checks, 32 off-chain green on the box, 39 mutants; spec B10; then he re-records the frozen baseline (79 + 32), preprod redeploy and `just replay 600 180`, README, page, pitch. Fallback: revert to `f52615b` if not green by Sat 10:30 IST
 - [x] **Sat 12 Dec 04:30** judge panel round 1 on the packet updated with the preprod run (shortlist 4/6; fixes: hosted wallet tab, enforced claim fee, README uniqueness claim)
 - [x] hosted page runs the wallet steps (Vercel, key server-side, `f52615b`)
-- [ ] his Eternl run of the seven steps on the hosted page, after the redeploy; tx ids in the README
+- [ ] his Eternl run of the seven steps on the hosted page; he sends the hashes by 20:00 IST 13 Dec; they go on the README's first screen
 - [x] page restyle, his ask (12 Dec 03:40 IST, `c37e8e4`, redeployed): animated money-flow first screen, light look, live steps unchanged
 - [x] panel round 2 (12 Dec 02:00 IST): shortlist 5/6, finalist 4/6; fixes in `1f96c42`
 - [x] after the freeze, his ask (13 Dec 02:30 IST, P5): page polish and plain-words lede (`15a4bc0`, redeployed); README against farms and snapshot payouts, measured cost to run, reservation at deposit as the next build in README, spec and pitch (`caabfaa`); pilot message drafted in `panel/devex/pilot-message.md`
-- [ ] SSH to the build instance: its security group admits only the laptop's old IP (a rule for the new one needs his yes)
+- [x] SSH to the build instance: one rule, TCP 22 from the laptop's current /32 (his yes, 13 Dec 02:45 IST); the old rule removed
+- [ ] frozen baseline re-record (79 + 32): held. `29f18ce` replaced 4 assertions on the removed funding fee with 6 on the claim fee, so the tests were not only added; his call (proof kept outside the repository)
+- [x] LICENSE (Apache-2.0, as cardano-init and the contracts-library) and a README line; README and pitch say the audit follows the reservation, so it reviews the final design (`dd0bf17`)
 - [ ] hosted-page run of the seven steps, hashes into the README under "run from the hosted page": his Eternl run, or fund the throwaway key open in the Playwright tab (`addr_test1qznyucdgr6hf660c5flqnqne7qm8duavjahjzsyfu4dj366w22wdpr3gu46g9ygypfxk57e8gt297h3akcjqxquxm6cqnu6dv6`, needs 60 tADA) from the faucet
 
 ## Before every checkpoint
@@ -59,6 +66,6 @@ Times are IST (UTC+5:30).
 ## Teardown (AWS)
 
 - [ ] at submission: stop the `devex` instance
-- [ ] after the pitch deadline (15 Dec): terminate the instance, delete its volume and any snapshots, delete key pair `devex` and security group `devex-ssh`
+- [ ] after submission: remove the SSH rule, terminate the instance, delete its volume and any snapshots, delete key pair `devex` and security group `devex-ssh`
 - [ ] delete budget `devex-alerts` once the last charge has posted
 - [ ] nothing a judge opens may depend on the instance
