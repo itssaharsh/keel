@@ -288,8 +288,9 @@ block records the refusal on chain.
 - **The sponsor's key creates the locks.** Nothing on-chain checks that a lock
   exists for a position, that it holds the promised reward, or that its
   schedule and grace period are the announced ones. A depositor reads the lock
-  before relying on it. A pool-side handler that creates locks on deposit is
-  not built.
+  before relying on it. Reserving the lock at deposit, from a campaign budget
+  that the deposit draws it from in the same transaction, is not built; it is
+  the next build.
 - **Reward size is the sponsor's decision.** The validator does not compare a
   reward with the deposit it is tied to. A position cannot shrink (it can only
   be spent whole), so the deposit a sponsor saw is the deposit that stays.
