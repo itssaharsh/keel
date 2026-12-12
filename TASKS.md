@@ -46,6 +46,9 @@ Times are IST (UTC+5:30).
 - [ ] his Eternl run of the seven steps on the hosted page, after the redeploy; tx ids in the README
 - [x] page restyle, his ask (12 Dec 03:40 IST, `c37e8e4`, redeployed): animated money-flow first screen, light look, live steps unchanged
 - [x] panel round 2 (12 Dec 02:00 IST): shortlist 5/6, finalist 4/6; fixes in `1f96c42`
+- [x] after the freeze, his ask (13 Dec 02:30 IST, P5): page polish and plain-words lede (`15a4bc0`, redeployed); README against farms and snapshot payouts, measured cost to run, reservation at deposit as the next build in README, spec and pitch (`caabfaa`); pilot message drafted in `panel/devex/pilot-message.md`
+- [ ] SSH to the build instance: its security group admits only the laptop's old IP (a rule for the new one needs his yes)
+- [ ] hosted-page run of the seven steps, hashes into the README under "run from the hosted page": his Eternl run, or fund the throwaway key open in the Playwright tab (`addr_test1qznyucdgr6hf660c5flqnqne7qm8duavjahjzsyfu4dj366w22wdpr3gu46g9ygypfxk57e8gt297h3akcjqxquxm6cqnu6dv6`, needs 60 tADA) from the faucet
 
 ## Before every checkpoint
 
