@@ -154,7 +154,7 @@ What got in the way while building with both tools, with steps to reproduce each
 
 - **Real:** the validator, the reward locks, and every transaction in the tests and the replay. Refused actions are real transactions that a script rejects.
 - **Simulated:** the sponsor and the depositors are accounts of one test wallet, with test ADA. No live programme or pool has used it.
-- **Not built, and next:** reserving the reward when the deposit is made. Today the sponsor's key creates each lock, so a depositor reads the lock before relying on it; the next build is a campaign budget that a deposit draws its lock from, in the same transaction. Also not built: an audit. The contracts-library is itself a pre-release and not audited.
+- **Not built, and next:** reserving the reward when the deposit is made. Today the sponsor's key creates each lock, so a depositor reads the lock before relying on it; the next build is a campaign budget that a deposit draws its lock from, in the same transaction. Also not built: an audit, which follows that build so it reviews the final design. The contracts-library is itself a pre-release and not audited.
 - **Reviewed, not audited:** the validator was reviewed three times during the build by an AI reviewer started with no knowledge of how it was written, given the specification, the change and the library's source. None found a way to take or freeze funds. What they did find is fixed (a schedule that could hide a cliff, a fee output that could carry someone else's stake key, tests that changed more than one thing) or stated under *Assumptions* in the specification.
 - **Dependencies:** `off-chain/package-lock.json` pins what was tested. `npm audit --omit=dev` there reports two high-severity advisories, both in `@fastify/busboy` (multipart form parsing), which arrives through `undici`, `@connectrpc/connect-node`, `@utxorpc/sdk` and `@meshsdk/provider`; npm lists no fixed version. This project sends no multipart forms and does not use the UTxO RPC provider.
 - **Networks:** local devnet and preprod only. Nothing here has touched mainnet.
@@ -181,3 +181,7 @@ RULES.md      the hackathon rules this entry is built to, quoted
 ## Team
 
 Saharsh ([itssaharsh](https://github.com/itssaharsh)), solo.
+
+## License
+
+Apache-2.0, the same as cardano-init and the contracts-library: see [LICENSE](LICENSE).
