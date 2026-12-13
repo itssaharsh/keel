@@ -13,7 +13,7 @@ Per budget V with a share r never earned, fees are 0.5% × (1 − r) × V + 10% 
 Show: slide 5 table; slide 6.
 
 **3. ★ When does it cover its costs?**
-There are no servers, keepers or oracle, so the one large cost is an audit: at an assumed $30,000 and r = 20%, about ₳7.8M of rewards run through Ballast covers it. That is 29% of one programme's budget.
+There are no servers, keepers or oracle, so the one large cost is an audit: at an assumed $30,000, ADA at $0.1249 and r = 20%, about ₳10.0M of rewards run through Ballast covers it. That is 37% of PRIME's ₳27.0M line.
 Show: slide 9.
 
 **4. ★ Your market is $86k a year. Why build this?**
@@ -21,7 +21,7 @@ That is the deposit incentives I could source on Cardano today, about $3.6M a ye
 Show: slide 6, the table and its "Not counted" line.
 
 **5. What if r is 5%, not 20%?**
-At 5% the fee rate is 0.98% and break-even needs about ₳19.2M of rewards, so the business is slower but the sponsor still saves 4.5% of its budget. r is assumed in every figure, and measuring it is what the first campaign is for.
+At 5% the fee rate is 0.98% and break-even needs about ₳24.6M of rewards, so the business is slower but the sponsor still saves 4.5% of its budget. r is assumed in every figure, and measuring it is what the first campaign is for.
 Show: slide 9, the break-even table; slide 10, "r is assumed".
 
 **6. ★ Why not use the contracts-library's vesting, or Sablier or Hedgey, as they are?**
@@ -33,8 +33,8 @@ Then depositors have to trust the sponsor's script and its payout, which is the 
 Show: slide 7, "Manual or snapshot payout"; slide 11 table.
 
 **8. ★ What stops someone forking this at zero fee?**
-Nothing in the code: it is Apache-2.0, and the fee is a script parameter. What a fork does not get is an audited deployment and the first campaign's measured r, which is what a sponsor needs before it commits a budget.
-Show: README, License; slide 11.
+Nothing: it is Apache-2.0 and the fee is a script parameter, so a fork then pays for its own audit. At r = 20% a sponsor with less than about ₳10M of rewards pays Ballast less than a $30,000 audit; above that a fork can pay, and what Ballast offers is the audited instance kept current with the library, plus the measured r.
+Show: slide 5, the objection box; slide 9.
 
 **9. Won't depositors avoid a reward that can stop?**
 A depositor who stays is paid exactly what a plain lock pays, and only one who leaves gives up the unearned part. The sponsor spends less per ADA-day of deposit kept, 23% less in our run, so it can offer more to those who stay.
@@ -44,20 +44,20 @@ Show: slide 4, the stayer columns (1,000 and 1,440 on both rows).
 First AlphaGrowth for PRIME, because its own page lists the post-incentive exodus as a high-impact risk and keeps a reserve "returned if unearned"; then the DEXs in the forum's retention pilot, then Liqwid. None has been contacted yet, and I say so on the slide.
 Show: slide 8.
 
-**11. Will there be a token?**
-No: fees are paid in ADA to the treasury, and nothing in the design needs a token. A position token exists, but it is a receipt that lives and dies inside the script, not something to sell.
-Show: spec, invariant B1.
+**11. Will there be a token? Is this regulated?**
+No token: fees are paid in ADA, and the position token is a receipt that lives and dies inside the script (B1). The operator holds no one's money, since only a deposit's owner can take it out (B6); I have not had legal advice, and the fee and the sponsor's terms get it before mainnet.
+Show: spec B1 and B6; README, "Nothing can hold a depositor's money".
 
-**12. Is this regulated? Do you hold customer money?**
-The operator holds no one's money: a deposit sits at the script and only its owner's signature takes it out, which no pause, clock or other party can stop. I have not had legal advice; before mainnet the fee, the treasury and the sponsor's terms get it.
-Show: README, "Nothing can hold a depositor's money"; spec B6.
+**12. ★ Your 450 counts reward the leaver had already earned. Isn't it inflated?**
+Yes, partly: the leaver last claimed at 300 s and withdrew at 370 s, so about 117 ADA that had vested in between came back too. A leaver who claims just before leaving still leaves about 383 ADA back and 345 to the sponsor after the fee, against 0 on a plain lock, and slide 4 says so.
+Show: slide 4, the note under the table; claim `5d69887e…4470`, withdrawal `733cbb65…a2f6`.
 
 **13. Why now?**
-Cardano's own plans are paying for liquidity at scale, ₳27.0M in PRIME's draft, while Cardano DeFi fell from about 452M to 297M ADA over the past year. The kickoff deck lists vested reward campaigns as a gap, at 28.8 of 100.
+Cardano's treasury is paying for liquidity at scale: PRIME's 120M ADA withdrawal was enacted in epoch 650, with ₳27.0M for LP incentives, while Cardano DeFi fell from about 452M to 297M ADA over the past year. The kickoff deck lists vested reward campaigns as a gap, at 28.8 of 100.
 Show: slide 2; slide 7 note.
 
 **14. Why should a sponsor pay 10% on its own money?**
-Without Ballast that money is not the sponsor's: a plain lock pays it to the depositor who left. Getting nine tenths of it back is the saving; in our run, 450 ADA against 0.
+Without Ballast that money is not the sponsor's: a plain lock pays it to the depositor who left. Getting nine tenths of it back is the saving; in our run, 450 ADA against 0 (345 if the leaver had claimed first).
 Show: slide 1.
 
 **15. Can the operator deposit and leave just to earn the 10%?**
@@ -78,13 +78,13 @@ Show: spec, `withdraw` row and B4; README refusals, two locks on one position's 
 A claim must show the position as a reference input, still at the script with its token, signed by its owner. Withdrawing burns the token, and its name came from a spent output, so it can never be minted again.
 Show: spec B2, B3, B5; preprod tx `1ff6e7e6…9b1a` (claim after withdrawal, refused).
 
-**19. Can someone claim another depositor's reward, or use one position for two locks?**
-No: the lock names one position, its owner must sign, and each lock is checked separately. Both are among the ten attacks refused on preprod as failed transactions.
+**19. Which attacks did you try?**
+Ten, each sent to preprod and refused as a failed transaction: among them a claim on another depositor's position, two locks on one position, early recovery (the library's `recovery_time`) and recovery without the fee (Ballast). Each lock is checked on its own and names one position whose owner must sign.
 Show: README, "What it refuses"; slide 4.
 
-**20. Can the sponsor take the reward back early, or skip the fee?**
-Early recovery is refused by the library's own `recovery_time`, and a recovery without 10% to the treasury is refused by Ballast. Both are recorded refusals in the run.
-Show: README refusals table (early recovery; recovery without the fee).
+**20. ★ PRIME's risk is the exodus when incentives end. How does Ballast stop that?**
+The sponsor sets each lock's end past the incentive period, which is PRIME's own "cliff vesting" fix, so a depositor who leaves at the cliff gives up the unvested rest. Unlike a plain cliff lock, Ballast stops paying the moment the deposit goes, with no one watching.
+Show: slide 2, the risk table and the band; README, a lock's start, end and recovery.
 
 **21. ★ What is not defended?**
 The sponsor's key creates each lock, so nothing on chain checks that a lock exists for a position or holds the promised reward: a depositor reads its lock first. Reserving the reward at deposit fixes that, and it is the next build, before the audit.
