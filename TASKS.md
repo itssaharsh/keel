@@ -56,6 +56,9 @@ Times are IST (UTC+5:30).
 - [x] frozen baseline re-recorded 13 Dec 15:10 IST on his yes: 111 passing (79 + 32); `29f18ce` replaced 4 funding-fee assertions with 6 claim-fee ones (note in PROJECT_MEMORY.md)
 - [x] fee wording: README, page and pitch say claim fee and return fee only; no funding fee left
 - [x] LICENSE (Apache-2.0, as cardano-init and the contracts-library) and a README line; README and pitch say the audit follows the reservation, so it reviews the final design (`dd0bf17`)
+- [x] pitch v1 in the repo (`09adc47`), every number recomputed by a model of another family; panel round 3; v2 (`c88e924`, no words added)
+- [x] talk `pitch/runsheet.md` (no flags), questions `pitch/qa.md`, fallback clip `pitch/fallback.webm`
+- [ ] **Mon 14 Dec** two timed spoken rehearsals (he speaks, Claude times); top up the operator wallet from the preprod faucet before the live replay
 - [ ] hosted-page run of the seven steps, hashes into the README under "run from the hosted page": his Eternl run, or fund the throwaway key open in the Playwright tab (`addr_test1qznyucdgr6hf660c5flqnqne7qm8duavjahjzsyfu4dj366w22wdpr3gu46g9ygypfxk57e8gt297h3akcjqxquxm6cqnu6dv6`, needs 60 tADA) from the faucet
 
 ## Before every checkpoint
