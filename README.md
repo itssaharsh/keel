@@ -13,6 +13,8 @@ One campaign on preprod, paid both ways: 1,000 ADA of reward for each of two dep
 | **Back to the sponsor**, after Ballast's 50 ADA return fee | **0 ADA** | **450 ADA** |
 | **Sponsor's cost per ADA-day of deposit kept**, fees included | **1,781 ADA** | **1,381 ADA, 23% less** |
 
+The 450 and 23% figures include reward the leaver had already earned; a leaver who claims first still leaves about 345 ADA to the sponsor.
+
 Cost per ADA-day kept: the sponsor's spend over deposit-days bought. A farm also stops paying a leaver but gives that share to stayers; a snapshot payout asks depositors to trust the sponsor. Ballast locks each reward up front, outside its own script, pays during the stay and returns the unpaid part.
 
 Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/5d69887e853b4c847943dd03bc851bfa48661a52c36d0213c2daacef04a54470), [withdrawal](https://preprod.cardanoscan.io/transaction/733cbb6563392e33e1ee172d546c9efd8ae483f1d1d17248efb5c17e2268a2f6) and [refused claim](https://preprod.cardanoscan.io/transaction/1ff6e7e67ef6d663a739963f084a67577afcb3f041368944bf06372c11129b1a), and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/81215fd8b2811b12e5a5cdaf00da4e786374622649fb6ae10137fc270fabc2a2). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). Watch it, or run it with a preprod wallet, on [the page](https://ballast-pi-eight.vercel.app); replay it with `just replay 600 180`.
