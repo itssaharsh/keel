@@ -75,8 +75,8 @@ The library's vesting lock lets a script beneficiary approve through a withdrawa
 Show: spec, `withdraw` row and B4; README refusals, two locks on one position's approval.
 
 **18. ★ How do you stop a claim after the depositor leaves?**
-A claim must show the position as a reference input, still at the script with its token, signed by its owner. Withdrawing burns the token, and its name came from a spent output, so it can never be minted again.
-Show: spec B2, B3, B5; preprod tx `1ff6e7e6…9b1a` (claim after withdrawal, refused).
+A claim must show the position as a reference input, still at the script with its token, signed by its owner. Withdrawing burns the token, and its name came from a spent output, so it can never be minted again. With a real wallet too: in my Eternl run on preprod, Ballast refused the claim after the leave while the plain lock still paid 20 ADA, and the sponsor got 13.3 ADA back. If asked: that leave confirmed 7 s after vesting ended, so those 14.78 ADA were earned but unclaimed; the recorded run is the mid-campaign case.
+Show: spec B2, B3, B5; preprod tx `1ff6e7e6…9b1a` (claim after withdrawal, refused); slide 4, the Eternl run's tx ids.
 
 **19. Which attacks did you try?**
 Ten, each sent to preprod and refused as a failed transaction: among them a claim on another depositor's position, two locks on one position, early recovery (the library's `recovery_time`) and recovery without the fee (Ballast). Each lock is checked on its own and names one position whose owner must sign.
