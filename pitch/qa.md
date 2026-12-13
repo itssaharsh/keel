@@ -16,7 +16,7 @@ Show: slide 5 table; slide 6.
 There are no servers, keepers or oracle, so the one large cost is an audit: at an assumed $30,000, ADA at $0.1249 and r = 20%, about ₳10.0M of rewards run through Ballast covers it. That is 37% of PRIME's ₳27.0M line.
 Show: slide 9.
 
-**4. ★ Your market is $86k a year. Why build this?**
+**4. ★ Your market is $81k a year. Why build this?**
 That is the deposit incentives I could source on Cardano today, about $3.6M a year, and I show it as found rather than inflate it. It grows with every programme that pays in ADA, and token rewards would bring in the own-token emissions too.
 Show: slide 6, the table and its "Not counted" line.
 
@@ -38,7 +38,7 @@ Show: slide 5, the objection box; slide 9.
 
 **9. Won't depositors avoid a reward that can stop?**
 A depositor who stays is paid exactly what a plain lock pays, and only one who leaves gives up the unearned part. The sponsor spends less per ADA-day of deposit kept, 23% less in our run, so it can offer more to those who stay.
-Show: slide 4, the stayer columns (1,000 and 1,440 on both rows).
+Show: slide 4, the stayer column (1,000 on both rows).
 
 **10. ★ Who is your first customer, and have you talked to them?**
 First AlphaGrowth for PRIME, because its own page lists the post-incentive exodus as a high-impact risk and keeps a reserve "returned if unearned"; then the DEXs in the forum's retention pilot, then Liqwid. None has been contacted yet, and I say so on the slide.
