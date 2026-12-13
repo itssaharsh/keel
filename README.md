@@ -17,6 +17,8 @@ Cost per ADA-day kept: the sponsor's spend over deposit-days bought. A farm also
 
 Every number comes from preprod transactions: the leaver's [claim](https://preprod.cardanoscan.io/transaction/5d69887e853b4c847943dd03bc851bfa48661a52c36d0213c2daacef04a54470), [withdrawal](https://preprod.cardanoscan.io/transaction/733cbb6563392e33e1ee172d546c9efd8ae483f1d1d17248efb5c17e2268a2f6) and [refused claim](https://preprod.cardanoscan.io/transaction/1ff6e7e67ef6d663a739963f084a67577afcb3f041368944bf06372c11129b1a), and the sponsor's [recovery](https://preprod.cardanoscan.io/transaction/81215fd8b2811b12e5a5cdaf00da4e786374622649fb6ae10137fc270fabc2a2). All 23 are in [`off-chain/replay.preprod.json`](off-chain/replay.preprod.json). Watch it, or run it with a preprod wallet, on [the page](https://ballast-pi-eight.vercel.app); replay it with `just replay 600 180`.
 
+The same campaign on a **devnet**, from `just test` on a fresh clone (12 Dec): deposit `5b340a8f…7151`, funding `c2fb5a9e…d248`, half-time claim `1db4cfea…6f42`, withdrawal `72e30c3f…ff11`, refused claim `d7546a69…6b2f`, recovery `fd2a24c0…4c9c`.
+
 ## Deployed on preprod
 
 | Script | Script hash (policy ID) | Address |
