@@ -186,6 +186,8 @@ RULES.md      the hackathon rules this entry is built to, quoted
 
 Saharsh ([itssaharsh](https://github.com/itssaharsh)), solo.
 
+Built with an AI coding agent; I directed and reviewed the work.
+
 ## License
 
 Apache-2.0, the same as cardano-init and the contracts-library: see [LICENSE](LICENSE).

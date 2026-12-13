@@ -60,3 +60,5 @@ storage_state*.json
 
 # Claude Code: local hook settings stay on this machine
 .claude/settings.local.json
+# Working notes (project memory, task list): kept out of the judged tree
+notes/
