@@ -53,7 +53,8 @@ Times are IST (UTC+5:30).
 - [x] panel round 2 (12 Dec 02:00 IST): shortlist 5/6, finalist 4/6; fixes in `1f96c42`
 - [x] after the freeze, his ask (13 Dec 02:30 IST, P5): page polish and plain-words lede (`15a4bc0`, redeployed); README against farms and snapshot payouts, measured cost to run, reservation at deposit as the next build in README, spec and pitch (`caabfaa`); pilot message drafted in `panel/devex/pilot-message.md`
 - [x] SSH to the build instance: one rule, TCP 22 from the laptop's current /32 (his yes, 13 Dec 02:45 IST); the old rule removed
-- [ ] frozen baseline re-record (79 + 32): held. `29f18ce` replaced 4 assertions on the removed funding fee with 6 on the claim fee, so the tests were not only added; his call (proof kept outside the repository)
+- [x] frozen baseline re-recorded 13 Dec 15:10 IST on his yes: 111 passing (79 + 32); `29f18ce` replaced 4 funding-fee assertions with 6 claim-fee ones (note in PROJECT_MEMORY.md)
+- [x] fee wording: README, page and pitch say claim fee and return fee only; no funding fee left
 - [x] LICENSE (Apache-2.0, as cardano-init and the contracts-library) and a README line; README and pitch say the audit follows the reservation, so it reviews the final design (`dd0bf17`)
 - [ ] hosted-page run of the seven steps, hashes into the README under "run from the hosted page": his Eternl run, or fund the throwaway key open in the Playwright tab (`addr_test1qznyucdgr6hf660c5flqnqne7qm8duavjahjzsyfu4dj366w22wdpr3gu46g9ygypfxk57e8gt297h3akcjqxquxm6cqnu6dv6`, needs 60 tADA) from the faucet
 
